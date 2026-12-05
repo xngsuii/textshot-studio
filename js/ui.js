@@ -501,3 +501,85 @@ export function attachHelp(grp) {
   }
   return grp;
 }
+
+/* ── 폰트 고르기 ─────────────────────────────
+   <select> 는 목록 줄마다 글꼴을 바꿔 그릴 수 없다. 눌렀을 때 펼쳐지는 목록을
+   직접 그려, 각 폰트 이름을 그 폰트로 보여 준다. 닫힌 칸도 고른 폰트로 쓴다.
+   items: [{ value, label, stack }] — load(value) 는 그 폰트를 불러오는 함수.
+   목록을 펼칠 때 비로소 불러오므로, 열어 보지 않으면 내려받지 않는다. */
+let fontOpen = null;
+function closeFontList() {
+  if (!fontOpen) return;
+  fontOpen.list.remove();
+  fontOpen.btn.setAttribute('aria-expanded', 'false');
+  fontOpen = null;
+}
+
+export function fontSelect(value, items, onChange, { load } = {}) {
+  let cur = value;
+  const notes = new Map();
+  const name = el('span', { class: 'fsel-name' });
+  const btn = el('button', { class: 'fsel', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
+    [name, el('span', { class: 'fsel-chev', 'aria-hidden': 'true' })]);
+
+  const paint = () => {
+    const it = items.find(i => i.value === cur) || items[0];
+    name.textContent = it.label + (notes.get(it.value) ? ` — ${notes.get(it.value)}` : '');
+    name.style.fontFamily = it.stack || '';
+    load?.(it.value);
+  };
+  paint();
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const was = fontOpen?.btn === btn;
+    closeFontList();
+    if (was) return;
+    const list = el('div', { class: 'fsel-list', role: 'listbox' }, items.map((it) => {
+      load?.(it.value);
+      const row = el('button', {
+        class: `fsel-opt${it.value === cur ? ' is-on' : ''}`, type: 'button', role: 'option',
+        onClick: () => {
+          cur = it.value;
+          paint();
+          closeFontList();
+          onChange(it.value);
+        },
+      }, [el('span', { text: it.label }), notes.get(it.value) ? el('small', { text: notes.get(it.value) }) : null]);
+      row.firstChild.style.fontFamily = it.stack || '';
+      return row;
+    }));
+    document.body.appendChild(list);
+    const r = btn.getBoundingClientRect();
+    list.style.minWidth = `${Math.max(r.width, 180)}px`;
+    list.style.left = `${Math.min(r.left, window.innerWidth - list.offsetWidth - 8)}px`;
+    // 아래에 자리가 없으면 위로 편다
+    const below = window.innerHeight - r.bottom - 8;
+    if (below < Math.min(list.offsetHeight, 220) && r.top > below) {
+      list.style.bottom = `${window.innerHeight - r.top + 4}px`;
+      list.style.maxHeight = `${Math.min(320, r.top - 12)}px`;
+    } else {
+      list.style.top = `${r.bottom + 4}px`;
+      list.style.maxHeight = `${Math.min(320, below)}px`;
+    }
+    list.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' });
+    btn.setAttribute('aria-expanded', 'true');
+    fontOpen = { list, btn };
+  });
+
+  if (!fontSelect.bound) {
+    fontSelect.bound = true;
+    document.addEventListener('click', (e) => {
+      if (fontOpen && !fontOpen.list.contains(e.target)) closeFontList();
+    });
+    document.addEventListener('scroll', (e) => {
+      if (fontOpen && !fontOpen.list.contains(e.target)) closeFontList();
+    }, true);
+    window.addEventListener('resize', closeFontList);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFontList(); });
+  }
+
+  // 「파일 없음」 같은 덧말을 나중에 붙일 때
+  btn.setNote = (v, text) => { notes.set(v, text); paint(); };
+  return btn;
+}

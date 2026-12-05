@@ -11,7 +11,7 @@
 import {
   state, DEFAULT_STYLE, DEFAULT_FORMATS, DEFAULT_PROFILES,
   newProfile, normalizeSlots, MAX_SLOTS, RATIOS, normalizeColumns, migrateWeights,
-} from './store.js?v=98';
+} from './store.js?v=100';
 
 const APP = 'textshot-studio';
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -184,7 +184,7 @@ export function textOnlyWarnings(p) {
   const notes = [];
   if (missing.size) {
     notes.push(`프로필 ${[...missing].map(n => `「${n}」`).join(' ')} 이(가) 지금 설정에 없습니다. `
-      + '그 줄은 말풍선이 아니라 그냥 글로 나옵니다.');
+      + '그 줄은 대사가 아니라 그냥 글로 나옵니다.');
   }
   const used = [...src.matchAll(/\{c([1-5])\s/g)].map(m => Number(m[1]));
   const top = used.length ? Math.max(...used) : 0;

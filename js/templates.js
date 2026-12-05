@@ -3,9 +3,9 @@
 
 import {
   state, templates, persistTemplates, DEFAULT_STYLE, templatePhotoCount, normalizeColumns, migrateWeights,
-} from './store.js?v=98';
-import { el, toast } from './ui.js?v=98';
-import { downloadBlob } from './capture.js?v=98';
+} from './store.js?v=100';
+import { el, toast } from './ui.js?v=100';
+import { downloadBlob } from './capture.js?v=100';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -35,7 +35,7 @@ function okToSwapProfiles(name, next) {
   const lost = speakersInUse().filter(n => !have.has(n));
   if (!lost.length) return true;
   return confirm(`「${name}」의 프로필에는 ${lost.map(n => `「${n}」`).join(' ')} 이(가) 없습니다.\n`
-    + '그 줄은 말풍선이 아니라 그냥 글로 나옵니다. 그래도 적용할까요?');
+    + '그 줄은 대사가 아니라 그냥 글로 나옵니다. 그래도 적용할까요?');
 }
 
 export function buildTemplateSection(onApply, rerender) {
@@ -173,7 +173,7 @@ export function buildTemplateSection(onApply, rerender) {
       list,
       el('div', { class: 'field-row' }, [nameInput, saveBtn]),
       el('div', { class: 'field-row' }, [resetBtn, exportBtn, importBtn, fileInput]),
-      el('div', { class: 'hint', text: '템플릿에는 스타일과 말풍선 프로필(이름·색·사진)이 함께 담깁니다. '
+      el('div', { class: 'hint', text: '템플릿에는 스타일과 대사 프로필(이름·색·사진)이 함께 담깁니다. '
         + '적용하면 지금 프로필을 그 템플릿의 것으로 갈아 끼웁니다.' }),
       el('div', { class: 'hint', text: '템플릿은 이 브라우저에만 저장됩니다. 데이터를 지우면 사라지니 JSON으로 백업해 두세요.' }),
     ]),

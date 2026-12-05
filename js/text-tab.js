@@ -5,22 +5,22 @@ import {
   DEFAULT_OUTPUT, RATIOS, RATIO_ORDER, RATIO_LABEL, MAX_SLOTS, newProfile, NAME_COLOR,
   fontHasWeight, fontHasRealWeight,
   storedBytes, photoStats, photoUsage, dropTemplatePhotos, clearStored,
-} from './store.js?v=98';
+} from './store.js?v=100';
 import {
   splitChunks, hasSplit, renderChunk, renderWithSplitMarks, stripMarkers,
   imageOrder, removeImageMarker, chunkOffsets,
   renameSpeaker, NAME_SEP, noteOrder, removeNoteMarker,
-} from './markup.js?v=98';
-import { ensureFont, isAvailable } from './fonts.js?v=98';
-import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=98';
-import { buildTemplateSection } from './templates.js?v=98';
-import { extract as extractMeta } from './png-meta.js?v=98';
+} from './markup.js?v=100';
+import { ensureFont, isAvailable } from './fonts.js?v=100';
+import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=100';
+import { buildTemplateSection } from './templates.js?v=100';
+import { extract as extractMeta } from './png-meta.js?v=100';
 import {
   isPayload, applyPayload, summarize, commonWarnings, textOnlyWarnings,
-} from './doc-io.js?v=98';
-import * as SaveDir from './savedir.js?v=98';
-import * as U from './ui.js?v=98';
-import * as HtmlBg from './html-bg.js?v=98';
+} from './doc-io.js?v=100';
+import * as SaveDir from './savedir.js?v=100';
+import * as U from './ui.js?v=100';
+import * as HtmlBg from './html-bg.js?v=100';
 
 const srcEl = () => document.getElementById('src');
 /* 미리보기를 다시 그려 달라고 부르는 손잡이. bindEditor 에서 받아 둔다. */
@@ -56,7 +56,7 @@ const TAB_RESET = {
     note: '색 슬롯의 이름과 색도 기본값으로 돌아갑니다.',
   },
   chat: {
-    label: '말풍선',
+    label: '대사',
     keys: ['chatOn', 'skin', 'scriptNameW', 'scriptGap', 'scriptPlainColor', 'bubbleStyle', 'avatarShape', 'avatarSize', 'bubbleRadius', 'bubbleAlpha',
       'bubbleGap', 'bubbleInGap', 'nameGap', 'nameBold', 'bubbleMaxWidth', 'bubblePadV', 'bubblePadH',
       'hideQuotesInBubble', 'parenBreakInBubble'],
@@ -1053,7 +1053,7 @@ export function buildProfileBar(onChange) {
   state.text.profiles.forEach((p) => {
     const btn = U.el('button', {
       class: 'fmt-btn slot-btn', type: 'button',
-      title: `${p.name} — 고른 줄을 이 프로필의 말풍선으로 (다시 누르면 해제)`,
+      title: `${p.name} — 고른 줄을 이 프로필의 대사로 (다시 누르면 해제)`,
       onClick: () => applySpeaker(p.name, onChange),
     }, [
       U.el('span', { class: 'slot-dot' }),
@@ -1116,7 +1116,7 @@ const SET_TABS = [
   ['body', '본문·간격'],
   ['canvas', '캔버스'],
   ['color', '색상'],
-  ['chat', '말풍선'],
+  ['chat', '대사'],
   ['format', '자동 서식'],
   ['output', '출력'],
   ['template', '템플릿'],
@@ -1364,16 +1364,16 @@ function panelChat(container, onChange) {
 
   return U.el('div', { class: 'panel' }, [
     U.el('div', { class: 'tgl-row tgl-boxed cols-1' }, [
-      U.toggle('말풍선 인식', on, (v) => { st.chatOn = v; rebuild(); touch(); }, null,
-        '「이름 | 내용」을 말풍선으로 읽습니다. 끄면 그냥 글로 그립니다'),
+      U.toggle('대사 인식', on, (v) => { st.chatOn = v; rebuild(); touch(); }, null,
+        '「이름 | 내용」을 대사로 읽습니다. 끄면 그냥 글로 그립니다'),
     ]),
     !on ? U.el('div', { class: 'hint', text: '끄면 「이름 | 내용」 줄도 여느 글처럼 그립니다. '
-      + '써 둔 글과 프로필은 그대로 남아 있어, 다시 켜면 말풍선으로 돌아옵니다.' }) : null,
+      + '써 둔 글과 프로필은 그대로 남아 있어, 다시 켜면 대사로 돌아옵니다.' }) : null,
     // 세 칸에 나눠 담느라 이름표를 줄였다. 무슨 뜻인지는 툴팁에 적어 둔다.
     U.el('div', { class: 'tgl-row tgl-boxed cols-3' }, [
       U.toggle('이름 볼드', st.nameBold, (v) => { st.nameBold = v; touch(); }, null, '이름을 굵게'),
-      U.toggle('따옴표', st.hideQuotesInBubble, (v) => { st.hideQuotesInBubble = v; touch(); }, null, '말풍선 안 따옴표 기호 감추기'),
-      U.toggle('괄호', st.parenBreakInBubble, (v) => { st.parenBreakInBubble = v; touch(); }, null, '말풍선 안 괄호를 늘 새 줄에'),
+      U.toggle('따옴표', st.hideQuotesInBubble, (v) => { st.hideQuotesInBubble = v; touch(); }, null, '대사 안 따옴표 기호 감추기'),
+      U.toggle('괄호', st.parenBreakInBubble, (v) => { st.parenBreakInBubble = v; touch(); }, null, '대사 안 괄호를 늘 새 줄에'),
     ]),
     (() => {
       const f = U.field('투명도', U.slider(st.bubbleAlpha ?? 100, {
@@ -1394,7 +1394,7 @@ function panelChat(container, onChange) {
           },
         }),
       ]),
-      U.el('div', { class: 'hint', text: '본문에서 「이름 | 내용」으로 쓰면 말풍선이 됩니다.' }),
+      U.el('div', { class: 'hint', text: '본문에서 「이름 | 내용」으로 쓰면 대사가 됩니다.' }),
     ], viewBtn),
     group('스킨', [
       skinPicker(st, () => { rebuild(); touch(); }),
@@ -1472,17 +1472,28 @@ function panelFormat(container, onChange) {
   ]);
 }
 
+/* 폰트 고르는 칸 — 목록의 이름마다 그 폰트로 그린다.
+   same 이면 맨 위에 「본문과 같이」를 두고 본문 폰트로 보여 준다. */
+function fontPick(value, same, onPick) {
+  const body = fontById(state.text.style.font);
+  const items = [
+    ...(same ? [{ value: '', label: '본문과 같이', stack: body.stack }] : []),
+    ...FONTS.map(f => ({ value: f.id, label: f.label, stack: f.stack })),
+  ];
+  return U.fontSelect(value, items, onPick, { load: (v) => ensureFont(v || body.id) });
+}
+
 /* 본문·간격 */
 function panelBody(container, onChange) {
   const st = state.text.style;
   const touch = () => { state.activeTemplate = null; onChange(); };
   const rebuild = () => buildSettings(container, onChange);
 
-  const fontSel = U.select(st.font, FONTS.map(f => [f.id, f.label]), (v) => { st.font = v; touch(); });
+  // 본문 폰트가 바뀌면 제목·드롭캡의 「본문과 같이」 견본도 바뀌어야 해서 칸을 다시 그린다
+  const fontSel = fontPick(st.font, false, (v) => { st.font = v; rebuild(); touch(); });
   FONTS.filter(f => f.source === 'local').forEach(async (f) => {
     if (await isAvailable(f.id)) return;
-    const opt = [...fontSel.options].find(o => o.value === f.id);
-    if (opt) opt.textContent = `${f.label} — 파일 없음`;
+    fontSel.setNote(f.id, '파일 없음');
   });
 
   return U.el('div', { class: 'panel' }, [
@@ -1526,11 +1537,11 @@ function panelBody(container, onChange) {
       headGroup('h1', '제목', st, touch, () => buildSettings(container, onChange)),
       headGroup('h2', '부제목', st, touch, () => buildSettings(container, onChange)),
     ]),
-    group('각주', [noteList(container, onChange)]),
     group('본문 사진', [
       photoList(container, onChange),
       st.imgLine ? lineFields(st, touch) : null,
     ], U.check('외곽선', !!st.imgLine, (v) => { st.imgLine = v; rebuild(); touch(); })),
+    group('각주', [noteList(container, onChange)]),
     tabReset('body', container, onChange),
   ]);
 }
@@ -1568,8 +1579,7 @@ function dropCapGroup(st, touch, rebuild) {
     ]),
     // 제목 칸과 같은 짜임 — 폰트 | 크기, 색 | 굵게
     U.fieldGrid([
-      U.field('폰트', U.select(st.dropCapFont || '',
-        [['', '본문과 같이'], ...FONTS.map(f => [f.id, f.label])],
+      U.field('폰트', fontPick(st.dropCapFont || '', true,
         (v) => {
           st.dropCapFont = v;
           // 새 폰트에 없는 굵기를 골라 두었으면 일반으로 돌린다
@@ -1602,8 +1612,7 @@ function headGroup(key, label, st, touch, rebuild) {
   const wKey = `${key}Weight`;
   const fields = [
     U.fieldGrid([
-      U.field('폰트', U.select(st[`${key}Font`] || '',
-        [['', '본문과 같이'], ...FONTS.map(f => [f.id, f.label])],
+      U.field('폰트', fontPick(st[`${key}Font`] || '', true,
         (v) => {
           st[`${key}Font`] = v;
           // 새 폰트에 없는 굵기를 골라 두었으면 일반으로 돌린다
