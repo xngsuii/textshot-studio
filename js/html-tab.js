@@ -3,8 +3,10 @@
    iframe 에 격리해 페이지 CSS 와 섞이지 않게 하고,
    캡쳐 대상은 iframe 안의 #__shot 요소로 잡는다. */
 
-import { state, DEFAULT_HTML } from './store.js?v=100';
-import * as U from './ui.js?v=100';
+import { state, DEFAULT_HTML } from './store.js?v=101';
+import * as U from './ui.js?v=101';
+import { extract as extractMeta } from './png-meta.js?v=101';
+import { isPayload, isHtmlPayload, applyHtmlPayload, summarizeHtml } from './doc-io.js?v=101';
 
 let frame = null;
 let readyResolve = null;
@@ -200,6 +202,25 @@ export function buildSettings(container, onChange) {
       : null,
   ]));
 
+  /* 원본 정보 — 텍스트 발췌 탭과 같은 짜임 */
+  const fmt = o.format || 'png';
+  panel.appendChild(group('원본 정보', [
+    U.el('div', { class: 'tgl-row tgl-boxed cols-1' }, [
+      U.toggle('PNG 에 원문 심기', o.embedSource !== false, (v) => { o.embedSource = v; onChange(); }, null,
+        '나중에 그 이미지를 코드 칸에 끌어다 놓으면 코드를 되살릴 수 있습니다'),
+    ]),
+    U.el('div', { class: 'field-row' }, [
+      U.el('button', {
+        class: 'btn btn-ghost btn-sm', type: 'button', text: '파일에서 불러오기',
+        onClick: () => pickImport(),
+      }),
+    ]),
+    fmt === 'png' ? null
+      : U.el('div', { class: 'hint hint-warn', text: `원문은 PNG 에만 심을 수 있습니다. 지금 포맷(${fmt.toUpperCase()})으로는 저장돼도 담기지 않습니다.` }),
+    U.el('div', { class: 'hint', text: '켜 두면 저장하는 PNG 안에 이 코드와 이 탭의 설정이 함께 담깁니다.' }),
+    U.el('div', { class: 'hint', text: '그 PNG나 .html 파일을 코드 칸에 끌어다 놓거나 「파일에서 불러오기」로 열면 코드를 되살립니다.' }),
+  ]));
+
   const status = U.el('div', { class: 'hint is-status', text: '아직 확인하지 않았습니다.' });
   panel.appendChild(group('폰트 점검', [
     U.el('div', { class: 'field-row' }, [U.el('button', {
@@ -229,6 +250,8 @@ export function resetSettings() {
 
 export function bindEditor(onChange) {
   const ta = document.getElementById('htmlSrc');
+  editorOnChange = onChange;
+  bindDrop(ta);
   ta.value = state.html.source;
   ta.addEventListener('input', () => { state.html.source = ta.value; onChange(); });
   document.getElementById('clearHtml').addEventListener('click', () => {
@@ -237,5 +260,111 @@ export function bindEditor(onChange) {
     state.html.source = '';
     onChange();
     ta.focus();
+  });
+}
+
+/* ── 불러오기 ─────────────────────────────────
+   이 탭에서 저장한 PNG 에는 코드와 설정이 심겨 있다. 그 그림을 코드 칸에
+   끌어다 놓거나 「이미지에서 불러오기」로 열면 되살린다. .html 파일을 놓으면
+   그 내용을 코드 칸에 그대로 넣는다. 어느 쪽이든 「되돌리기」를 한 번 준다. */
+
+let editorOnChange = null;
+const settingsEl = () => document.getElementById('htmlSettings');
+
+/* 화면을 상태에 맞춰 다시 짠다 */
+function repaint() {
+  document.getElementById('htmlSrc').value = state.html.source;
+  buildSettings(settingsEl(), editorOnChange);
+  editorOnChange();
+}
+
+function snapshot() {
+  return JSON.parse(JSON.stringify({ source: state.html.source, opts: state.html.opts }));
+}
+function restore(snap) {
+  state.html.source = snap.source;
+  Object.assign(state.html.opts, snap.opts);
+  repaint();
+  U.toast('불러오기 전으로 되돌렸습니다');
+}
+
+/* 바꾼 다음 「되돌리기」가 붙은 알림을 띄운다 */
+function change(apply, msg) {
+  const snap = snapshot();
+  apply();
+  repaint();
+  U.toast(msg, 6000, { label: '되돌리기', onClick: () => restore(snap) });
+}
+
+function askImport(payload) {
+  const s = summarizeHtml(payload);
+  const head = [s.when && `저장 ${s.when}`, `${s.chars.toLocaleString()}자`].filter(Boolean).join('  ·  ');
+  U.modal({
+    title: '이미지에서 불러오기',
+    body: [
+      U.el('div', { class: 'imp-head', text: head }),
+      U.el('div', { class: 'imp-foot', text: '지금 코드 칸의 내용은 덮어써집니다.' }),
+    ],
+    actions: [
+      { label: '취소' },
+      { label: '코드만', onClick: () => change(() => applyHtmlPayload(payload, 'code'), '코드를 불러왔습니다') },
+      { label: '코드 + 설정', primary: true,
+        onClick: () => change(() => applyHtmlPayload(payload, 'all'), '코드와 설정을 불러왔습니다') },
+    ],
+  });
+}
+
+/* PNG 하나를 본다. 처리했으면(불러왔든 알렸든) true */
+async function importPng(file) {
+  let p = null;
+  try { p = await extractMeta(file); } catch { p = null; }
+  if (isHtmlPayload(p)) { askImport(p); return true; }
+  if (isPayload(p)) { U.toast('텍스트 발췌 탭에서 만든 이미지입니다 — 그 탭에서 불러와 주세요'); return true; }
+  U.toast('이 이미지에는 원본 정보가 없습니다');
+  return false;
+}
+
+/* .html 파일 — 내용을 코드 칸에 그대로 */
+async function importHtmlFile(file) {
+  const text = await file.text();
+  change(() => { state.html.source = text; }, `「${file.name}」을 불러왔습니다`);
+}
+
+const isHtmlFile = (f) => /\.html?$/i.test(f.name) || f.type === 'text/html';
+
+let picker = null;
+function pickImport() {
+  if (!picker) {
+    picker = U.el('input', { type: 'file', accept: 'image/png,.html,.htm,text/html', style: 'display:none' });
+    document.body.appendChild(picker);
+  }
+  picker.onchange = async () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    if (isHtmlFile(file)) importHtmlFile(file);
+    else importPng(file);
+  };
+  picker.click();
+}
+
+/* 코드 칸에 파일을 끌어다 놓기 */
+function bindDrop(ta) {
+  const isFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  let depth = 0;
+  const off = () => { depth = 0; ta.classList.remove('is-drop'); };
+  ta.addEventListener('dragenter', (e) => { if (!isFiles(e)) return; e.preventDefault(); depth++; ta.classList.add('is-drop'); });
+  ta.addEventListener('dragover', (e) => { if (!isFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  ta.addEventListener('dragleave', () => { if (--depth <= 0) off(); });
+  ta.addEventListener('drop', (e) => {
+    if (!isFiles(e)) return;
+    e.preventDefault();
+    off();
+    const files = [...(e.dataTransfer.files || [])];
+    if (files.length !== 1) { U.toast('파일은 한 번에 하나씩 놓아 주세요'); return; }
+    const f = files[0];
+    if (isHtmlFile(f)) importHtmlFile(f);
+    else if (f.type === 'image/png') importPng(f);
+    else U.toast('HTML 파일이나 이 탭에서 저장한 PNG 만 놓을 수 있습니다');
   });
 }

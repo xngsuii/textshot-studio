@@ -9,9 +9,9 @@
    보통의 경우에는 사진까지 온전히 돌아온다. */
 
 import {
-  state, DEFAULT_STYLE, DEFAULT_FORMATS, DEFAULT_PROFILES,
+  state, DEFAULT_STYLE, DEFAULT_FORMATS, DEFAULT_PROFILES, DEFAULT_HTML,
   newProfile, normalizeSlots, MAX_SLOTS, RATIOS, normalizeColumns, migrateWeights,
-} from './store.js?v=100';
+} from './store.js?v=101';
 
 const APP = 'textshot-studio';
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -40,7 +40,9 @@ export function buildPayload(source) {
   };
 }
 
-export const isPayload = (p) => !!p && typeof p === 'object' && p.app === APP && typeof p.source === 'string';
+// 텍스트 발췌 탭이 담은 것. HTML 탭이 담은 것(kind: 'html')은 따로 본다.
+export const isPayload = (p) => !!p && typeof p === 'object' && p.app === APP && p.kind !== 'html' && typeof p.source === 'string';
+export const isHtmlPayload = (p) => !!p && typeof p === 'object' && p.app === APP && p.kind === 'html' && typeof p.source === 'string';
 
 /* ── 꺼낸 값 다듬기 ─────────────────────────── */
 
@@ -218,5 +220,65 @@ export function summarize(p) {
     chars,
     profiles: names.join(', '),
     count: names.length,
+  };
+}
+
+/* ── HTML 탭 ─────────────────────────────────
+   HTML 탭은 코드 한 벌과 그 탭의 설정(너비·여백·배경·출력)만 담는다.
+   텍스트 탭 것과 섞이지 않게 kind 를 붙여 둔다. */
+export function buildHtmlPayload() {
+  return {
+    app: APP,
+    kind: 'html',
+    v: 1,
+    ver: appVersion(),
+    at: new Date().toISOString(),
+    source: String(state.html.source ?? ''),
+    opts: { ...state.html.opts },
+  };
+}
+
+const HTML_RANGE = {
+  scale: [1, 3], quality: [0.4, 1], width: [100, 4000],
+  padTop: [0, 1000], padRight: [0, 1000], padBottom: [0, 1000], padLeft: [0, 1000],
+};
+
+/* 남의 파일에서 온 값은 기본값의 모양대로만 받는다 */
+function cleanHtmlOpts(raw) {
+  const out = clone(DEFAULT_HTML);
+  for (const [k, def] of Object.entries(DEFAULT_HTML)) {
+    const v = raw?.[k];
+    if (v === undefined || v === null) continue;
+    if (typeof def === 'number') {
+      const n = Number(v);
+      if (!Number.isFinite(n)) continue;
+      const [lo, hi] = HTML_RANGE[k] || [0, 1000];
+      out[k] = Math.min(hi, Math.max(lo, n));
+    } else if (typeof def === 'boolean') {
+      out[k] = !!v;
+    } else if (typeof def === 'string' && typeof v === 'string') {
+      if (def.startsWith('#')) { if (HEX.test(v)) out[k] = v; }
+      else out[k] = v;
+    }
+  }
+  if (!['png', 'jpg', 'webp'].includes(out.format)) out.format = 'png';
+  if (!['auto', 'manual'].includes(out.widthMode)) out.widthMode = 'auto';
+  out.scale = Math.round(out.scale);
+  return out;
+}
+
+/* mode: 'code' 코드만 / 'all' 설정까지 */
+export function applyHtmlPayload(p, mode) {
+  state.html.source = String(p.source ?? '');
+  if (mode === 'all') Object.assign(state.html.opts, cleanHtmlOpts(p.opts));
+}
+
+export function summarizeHtml(p) {
+  const when = p.at ? new Date(p.at) : null;
+  return {
+    when: when && !Number.isNaN(when.getTime())
+      ? `${when.getFullYear()}.${when.getMonth() + 1}.${when.getDate()} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`
+      : '',
+    chars: String(p.source ?? '').length,
   };
 }

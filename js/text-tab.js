@@ -5,22 +5,22 @@ import {
   DEFAULT_OUTPUT, RATIOS, RATIO_ORDER, RATIO_LABEL, MAX_SLOTS, newProfile, NAME_COLOR,
   fontHasWeight, fontHasRealWeight,
   storedBytes, photoStats, photoUsage, dropTemplatePhotos, clearStored,
-} from './store.js?v=100';
+} from './store.js?v=101';
 import {
   splitChunks, hasSplit, renderChunk, renderWithSplitMarks, stripMarkers,
   imageOrder, removeImageMarker, chunkOffsets,
   renameSpeaker, NAME_SEP, noteOrder, removeNoteMarker,
-} from './markup.js?v=100';
-import { ensureFont, isAvailable } from './fonts.js?v=100';
-import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=100';
-import { buildTemplateSection } from './templates.js?v=100';
-import { extract as extractMeta } from './png-meta.js?v=100';
+} from './markup.js?v=101';
+import { ensureFont, isAvailable } from './fonts.js?v=101';
+import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=101';
+import { buildTemplateSection } from './templates.js?v=101';
+import { extract as extractMeta } from './png-meta.js?v=101';
 import {
-  isPayload, applyPayload, summarize, commonWarnings, textOnlyWarnings,
-} from './doc-io.js?v=100';
-import * as SaveDir from './savedir.js?v=100';
-import * as U from './ui.js?v=100';
-import * as HtmlBg from './html-bg.js?v=100';
+  isPayload, isHtmlPayload, applyPayload, summarize, commonWarnings, textOnlyWarnings,
+} from './doc-io.js?v=101';
+import * as SaveDir from './savedir.js?v=101';
+import * as U from './ui.js?v=101';
+import * as HtmlBg from './html-bg.js?v=101';
 
 const srcEl = () => document.getElementById('src');
 /* 미리보기를 다시 그려 달라고 부르는 손잡이. bindEditor 에서 받아 둔다. */
@@ -2780,6 +2780,8 @@ async function tryImport(file, onChange) {
   if (!file || file.type !== 'image/png') return false;
   let payload = null;
   try { payload = await extractMeta(file); } catch { payload = null; }
+  // HTML 탭에서 만든 그림이면 여기서 펼치지 않고 그쪽을 가리킨다. 본문 사진으로도 넣지 않는다.
+  if (isHtmlPayload(payload)) { U.toast('HTML 탭에서 만든 이미지입니다 — 그 탭에서 불러와 주세요'); return true; }
   if (!isPayload(payload)) return false;
   askImport(payload, onChange);
   return true;

@@ -1,20 +1,20 @@
 /* 부팅 · 탭 전환 · 미리보기 갱신 · 저장 */
 
-import { state, loadAll, saveSoon, fontById } from './store.js?v=100';
-import * as TextTab from './text-tab.js?v=100';
-import * as HtmlTab from './html-tab.js?v=100';
-import * as Capture from './capture.js?v=100';
-import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=100';
-import { buildPayload } from './doc-io.js?v=100';
-import * as SaveDir from './savedir.js?v=100';
-import { ensureFont } from './fonts.js?v=100';
-import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=100';
-import { toast } from './ui.js?v=100';
+import { state, loadAll, saveSoon, fontById } from './store.js?v=101';
+import * as TextTab from './text-tab.js?v=101';
+import * as HtmlTab from './html-tab.js?v=101';
+import * as Capture from './capture.js?v=101';
+import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=101';
+import { buildPayload, buildHtmlPayload } from './doc-io.js?v=101';
+import * as SaveDir from './savedir.js?v=101';
+import { ensureFont } from './fonts.js?v=101';
+import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=101';
+import { toast } from './ui.js?v=101';
 
 /* index.html 의 app-version 과 짝을 이룬다. 브라우저가 둘 중 하나만 새로
    받으면 화면은 새것인데 동작은 옛것인 상태가 되어 원인 찾기가 어렵다.
    어긋나면 하단에 알려 준다. 고칠 때 두 값을 같이 올릴 것. */
-const APP_VERSION = '100';
+const APP_VERSION = '101';
 
 const $ = (id) => document.getElementById(id);
 
@@ -282,7 +282,9 @@ async function collectBlobs(over = {}) {
   applyScale(1);
   try {
     const s = safeScale(shot, scale);
-    return [await nodeToBlob(shot, { scale: s, format, quality, background, trim: o.trim })];
+    // PNG 에는 코드와 이 탭 설정을 심어 둔다. 나중에 이 그림을 도로 끌어다 놓으면 되살린다.
+    const meta = o.embedSource !== false && format === 'png' ? buildHtmlPayload() : null;
+    return [await nodeToBlob(shot, { scale: s, format, quality, background, trim: o.trim, meta })];
   } finally { applyScale(prev); }
 }
 
