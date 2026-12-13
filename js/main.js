@@ -1,20 +1,21 @@
 /* 부팅 · 탭 전환 · 미리보기 갱신 · 저장 */
 
-import { state, loadAll, saveSoon, fontById } from './store.js?v=101';
-import * as TextTab from './text-tab.js?v=101';
-import * as HtmlTab from './html-tab.js?v=101';
-import * as Capture from './capture.js?v=101';
-import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=101';
-import { buildPayload, buildHtmlPayload } from './doc-io.js?v=101';
-import * as SaveDir from './savedir.js?v=101';
-import { ensureFont } from './fonts.js?v=101';
-import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=101';
-import { toast } from './ui.js?v=101';
+import { state, loadAll, saveSoon, fontById } from './store.js?v=102';
+import * as TextTab from './text-tab.js?v=102';
+import * as HtmlTab from './html-tab.js?v=102';
+import * as Capture from './capture.js?v=102';
+import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=102';
+import { buildPayload, buildHtmlPayload } from './doc-io.js?v=102';
+import * as SaveDir from './savedir.js?v=102';
+import { ensureFont } from './fonts.js?v=102';
+import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=102';
+import { toast } from './ui.js?v=102';
+import * as Stickers from './stickers.js?v=102';
 
 /* index.html 의 app-version 과 짝을 이룬다. 브라우저가 둘 중 하나만 새로
    받으면 화면은 새것인데 동작은 옛것인 상태가 되어 원인 찾기가 어렵다.
    어긋나면 하단에 알려 준다. 고칠 때 두 값을 같이 올릴 것. */
-const APP_VERSION = '101';
+const APP_VERSION = '102';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +33,7 @@ function applyScale(z) {
   const h = host();
   zoomLevel = z;
   h.style.transform = z === 1 ? '' : `scale(${z})`;
+  h.style.setProperty('--zinv', String(1 / z));   // 손잡이처럼 화면에서 크기가 일정해야 하는 것들
   // transform 은 자리를 원래 크기대로 차지하므로 스크롤 범위를 따로 맞춰 준다
   const s = sizer();
   s.style.width = Math.ceil(h.offsetWidth * z) + 'px';
@@ -248,6 +250,7 @@ async function collectBlobs(over = {}) {
     const background = (format !== 'png' && st.transparent) ? '#FFFFFF' : null;
     const box = offscreen();
     try {
+      await Stickers.ready();             // 외곽선을 지금 값으로 다 구운 뒤에 찍는다
       const parts = TextTab.buildExportStages();
       // 각주는 자리를 재야 앉으므로 판을 붙인 뒤에 부른다
       parts.forEach((p) => {
@@ -397,6 +400,8 @@ function boot() {
   TextTab.buildSlotBar(scheduleRender);
   TextTab.buildProfileBar(scheduleRender);
   TextTab.buildSettings($('textSettings'), scheduleRender);
+  Stickers.setHandlers({ change: scheduleRender });
+  Stickers.bindStickers(host(), scheduleRender);
   TextTab.bindBgDrag(host(), scheduleRender);
   TextTab.bindImageDrag(host(), scheduleRender);
   TextTab.bindPreviewJump(host());

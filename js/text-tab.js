@@ -5,22 +5,23 @@ import {
   DEFAULT_OUTPUT, RATIOS, RATIO_ORDER, RATIO_LABEL, MAX_SLOTS, newProfile, NAME_COLOR,
   fontHasWeight, fontHasRealWeight,
   storedBytes, photoStats, photoUsage, dropTemplatePhotos, clearStored,
-} from './store.js?v=101';
+} from './store.js?v=102';
 import {
   splitChunks, hasSplit, renderChunk, renderWithSplitMarks, stripMarkers,
   imageOrder, removeImageMarker, chunkOffsets,
   renameSpeaker, NAME_SEP, noteOrder, removeNoteMarker,
-} from './markup.js?v=101';
-import { ensureFont, isAvailable } from './fonts.js?v=101';
-import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=101';
-import { buildTemplateSection } from './templates.js?v=101';
-import { extract as extractMeta } from './png-meta.js?v=101';
+} from './markup.js?v=102';
+import { ensureFont, isAvailable } from './fonts.js?v=102';
+import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=102';
+import { buildTemplateSection } from './templates.js?v=102';
+import { extract as extractMeta } from './png-meta.js?v=102';
 import {
   isPayload, isHtmlPayload, applyPayload, summarize, commonWarnings, textOnlyWarnings,
-} from './doc-io.js?v=101';
-import * as SaveDir from './savedir.js?v=101';
-import * as U from './ui.js?v=101';
-import * as HtmlBg from './html-bg.js?v=101';
+} from './doc-io.js?v=102';
+import * as SaveDir from './savedir.js?v=102';
+import * as U from './ui.js?v=102';
+import * as HtmlBg from './html-bg.js?v=102';
+import * as Stickers from './stickers.js?v=102';
 
 const srcEl = () => document.getElementById('src');
 /* 미리보기를 다시 그려 달라고 부르는 손잡이. bindEditor 에서 받아 둔다. */
@@ -731,6 +732,7 @@ function pageParts() {
 export function buildExportStages() {
   const parts = pageParts().map(part => ({ stage: makeStage(part.html), source: part.source }));
   applyDropCap(parts.map(p => p.stage));
+  parts.forEach((p, i) => Stickers.paintStage(p.stage, i + 1, parts.length));
   return parts;
 }
 
@@ -879,6 +881,14 @@ export function renderPreview(host) {
     host.appendChild(wrap);
   });
   applyDropCap(stages);
+  /* 스티커는 저장할 때 나뉘는 장에 붙는다. 「분할 전」 보기는 한 판에 여러 장이
+     겹쳐 있어 어느 장의 자리인지 맞출 수 없으므로 첫 장 것만 얹는다. */
+  const whole = split && !auto && state.splitView !== 'after';
+  const total = whole ? splitChunks(src).length : stages.length;
+  stages.forEach((s, i) => {
+    s.dataset.page = String(i + 1);
+    Stickers.paintStage(s, i + 1, total, true);
+  });
   // 각주는 자리를 재야 하므로 판이 붙은 뒤에 앉힌다
   stages.forEach(layoutFootnotes);
   stages.forEach(sizeBgLayers);
@@ -1171,6 +1181,8 @@ export function buildSettings(container, onChange) {
   // 설정을 만졌다고 보던 자리가 맨 위로 튀면 곤란하다. 탭을 갈아탈 때만 올린다.
   const keep = shownTab === activeSetTab ? container.scrollTop : 0;
   shownTab = activeSetTab;
+  // 미리보기에서 스티커를 고르면 그 설정이 바로 보이게 이 칸을 다시 그린다
+  Stickers.setHandlers({ select: () => { if (activeSetTab === 'body') buildSettings(container, onChange); } });
 
   const tabsHost = document.getElementById('setTabs');
   let tabs = [...tabsHost.querySelectorAll('.set-tab')];
@@ -1541,6 +1553,7 @@ function panelBody(container, onChange) {
       photoList(container, onChange),
       st.imgLine ? lineFields(st, touch) : null,
     ], U.check('외곽선', !!st.imgLine, (v) => { st.imgLine = v; rebuild(); touch(); })),
+    group('스티커', stickerPanel(container, onChange)),
     group('각주', [noteList(container, onChange)]),
     tabReset('body', container, onChange),
   ]);
@@ -1721,6 +1734,103 @@ function notePlaces() {
     }
   });
   return { at, pages: parts.length };
+}
+
+/* ── 스티커 ──────────────────────────────────
+   목록에서 하나를 고르면 그 아래에 그 스티커의 설정이 펼쳐진다.
+   미리보기에서 눌러 고른 것도 여기로 이어진다. */
+const LOCK_SVG = {
+  on: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.3" fill="currentColor"/>'
+    + '<path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  off: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+    + '<path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+};
+
+function stickerPanel(container, onChange) {
+  const rebuild = () => buildSettings(container, onChange);
+  const items = state.text.stickers;
+  const cur = Stickers.selectedId();
+  const pages = items.length ? pageParts().length : 1;
+
+  const rows = items.map((s, i) => U.el('div', { class: 'photo-row stk-row' + (s.id === cur ? ' is-on' : '') }, [
+    U.el('span', { class: 'photo-no', text: String(i + 1) }),
+    (() => {
+      const t = U.el('img', { class: 'photo-thumb stk-thumb', alt: '', title: '눌러서 고르기' });
+      t.src = s.data;
+      t.addEventListener('click', () => {
+        Stickers.select(s.id === cur ? null : s.id);
+        // 「분할 전」 보기에는 첫 장 스티커만 보인다. 다른 장 것을 고르면 장별 보기로 바꾼다.
+        if (s.id !== cur && (s.page || 1) > 1 && state.splitView !== 'after' && hasSplit(state.text.source)) {
+          state.splitView = 'after';
+          document.querySelectorAll('#splitSeg [data-split]').forEach(b => b.classList.toggle('is-active', b.dataset.split === 'after'));
+        }
+        notify();
+      });
+      return t;
+    })(),
+    U.el('span', { class: 'stk-meta', text: pages > 1 ? `${Math.min(s.page || 1, pages)}장` : '' }),
+    U.el('button', {
+      class: 'stk-lock' + (s.lock ? ' is-on' : ''), type: 'button',
+      title: s.lock ? '잠금 풀기' : '위치 잠그기 — 미리보기에서 잡히지 않습니다',
+      html: s.lock ? LOCK_SVG.on : LOCK_SVG.off,
+      onClick: () => { s.lock = !s.lock; rebuild(); onChange(); },
+    }),
+    U.el('button', {
+      class: 'photo-x', type: 'button', text: '×', title: '스티커 빼기',
+      onClick: () => Stickers.remove(s.id, onChange),
+    }),
+  ]));
+
+  const s = items.find(x => x.id === cur);
+  const opts = s ? U.el('div', { class: 'stk-opts' }, [
+    U.el('div', { class: 'tgl-row tgl-boxed cols-2' }, [
+      U.toggle('외곽선', s.line, (v) => { s.line = v; rebuild(); onChange(); }),
+      U.toggle('그림자', s.shadow, (v) => { s.shadow = v; onChange(); }),
+    ]),
+    s.line ? U.fieldGrid([
+      U.field('선 색', U.wideColor(s.lineColor || '#FFFFFF', (v) => { s.lineColor = v; onChange(); })),
+      U.field('선 두께', U.stepper(s.lineW ?? 6, {
+        min: 1, max: 40, step: 1, unit: 'px', onChange: (v) => { s.lineW = v; onChange(); },
+      })),
+    ]) : null,
+    U.field('불투명도', U.slider(s.opacity ?? 100, {
+      min: 10, max: 100, step: 5, unit: '%', onChange: (v) => { s.opacity = v; onChange(); },
+    })),
+    pages > 1 ? U.field('놓인 장', U.stepper(Math.min(s.page || 1, pages), {
+      min: 1, max: pages, step: 1, unit: '장', onChange: (v) => { s.page = v; rebuild(); onChange(); },
+    })) : null,
+    U.el('div', { class: 'field-row stk-acts' }, [
+      U.el('button', {
+        class: 'btn btn-ghost btn-sm', type: 'button', text: '맨 앞으로',
+        onClick: () => { Stickers.raise(s.id, true); rebuild(); onChange(); },
+      }),
+      U.el('button', {
+        class: 'btn btn-ghost btn-sm', type: 'button', text: '맨 뒤로',
+        onClick: () => { Stickers.raise(s.id, false); rebuild(); onChange(); },
+      }),
+      U.el('button', {
+        class: 'btn btn-ghost btn-sm', type: 'button', text: '회전 0°', disabled: !s.rot,
+        onClick: () => { s.rot = 0; rebuild(); onChange(); },
+      }),
+    ]),
+  ]) : null;
+
+  return [
+    items.length
+      ? U.el('div', { class: 'photo-list' }, rows)
+      : U.el('div', { class: 'empty', text: '아직 붙인 스티커가 없습니다.' }),
+    opts,
+    items.length && !s ? U.el('div', { class: 'hint is-status', text: '목록이나 미리보기에서 스티커를 고르면 외곽선·그림자·불투명도를 정할 수 있습니다.' }) : null,
+    U.el('div', { class: 'field-row' }, [
+      U.el('button', {
+        class: 'btn btn-ghost btn-sm', type: 'button', text: '스티커 추가',
+        onClick: () => Stickers.pick(onChange, rebuild),
+      }),
+    ]),
+    U.el('div', { class: 'hint', text: '미리보기에서 스티커를 끌어 옮기고, 모서리로 크기를, 위쪽 동그라미로 회전을 조정합니다. Shift 를 누른 채 돌리면 15° 단위로 맞춰집니다.' }),
+    U.el('div', { class: 'hint', text: '잠근 스티커는 미리보기에서 잡히지 않습니다. 목록에서 골라 잠금을 풀 수 있습니다.' }),
+    U.el('div', { class: 'hint', text: '고른 스티커는 Delete 키로 빼고, 화살표 키로 1px(Shift 는 10px)씩 옮길 수 있습니다.' }),
+  ];
 }
 
 /* 본문에 넣은 사진 — 순서는 글 안의 마커 순서를 그대로 따른다.

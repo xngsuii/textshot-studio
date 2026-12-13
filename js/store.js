@@ -347,6 +347,7 @@ const unpackPic = (v) => (
 
 const packProfiles = (list) => (list || []).map(p => ({ ...p, avatar: packPic(p.avatar) }));
 const packImages = (list) => (list || []).map(im => ({ ...im, data: packPic(im.data) }));
+const packStickers = (list) => (list || []).map(s => ({ ...s, data: packPic(s.data) }));
 
 /* 아무도 안 쓰는 사진은 버린다. 본문과 템플릿을 모두 훑고 남은 것만 남긴다. */
 function sweepPhotos() {
@@ -359,6 +360,7 @@ function sweepPhotos() {
   };
   for (const p of state.text.profiles) note(p.avatar);
   for (const im of state.text.images) note(im.data);
+  for (const s of state.text.stickers) note(s.data);
   for (const t of Object.values(templates)) {
     for (const p of (t?.profiles || [])) note(p.avatar);
   }
@@ -404,6 +406,7 @@ export const state = {
     formats: clone(DEFAULT_FORMATS),
     style: clone(DEFAULT_STYLE),
     images: [],          // { id, data, width }  본문에 [[img:id]] 로 자리를 잡는다
+    stickers: [],        // { id, data, page, x, y, w, rot, lock, … }  글 위에 자유롭게 얹는 사진
     notes: [],           // { id, text }         본문에 [[fn:id]] 로 자리를 잡는다
     profiles: clone(DEFAULT_PROFILES),
   },
@@ -448,6 +451,10 @@ export function loadAll() {
         state.text.images = (Array.isArray(d.text.images) ? d.text.images : [])
           .map(im => ({ ...im, data: unpackPic(im.data) }))
           .filter(im => im.data);
+        state.text.stickers = (Array.isArray(d.text.stickers) ? d.text.stickers : [])
+          .filter(s => s && typeof s.id === 'string')
+          .map(s => ({ ...s, data: unpackPic(s.data) }))
+          .filter(s => s.data);
         // 투명도를 프로필마다 두던 시절의 값을 전체 설정 하나로 모은다
         if (d.text.style && d.text.style.bubbleAlpha === undefined) {
           const olds = (d.text.profiles || [])
@@ -499,6 +506,7 @@ export function saveSoon(onDone) {
         ...state.text,
         profiles: packProfiles(state.text.profiles),
         images: packImages(state.text.images),
+        stickers: packStickers(state.text.stickers),
       };
       sweepPhotos();
       writeAll([
@@ -570,6 +578,7 @@ export function photoUsage() {
   const inTpl = new Set();
   for (const p of state.text.profiles) { const k = keyOfPic(p.avatar); if (k) inDoc.add(k); }
   for (const im of state.text.images) { const k = keyOfPic(im.data); if (k) inDoc.add(k); }
+  for (const s of state.text.stickers) { const k = keyOfPic(s.data); if (k) inDoc.add(k); }
   for (const t of Object.values(templates)) {
     for (const p of (t?.profiles || [])) { const k = keyOfPic(p.avatar); if (k) inTpl.add(k); }
   }

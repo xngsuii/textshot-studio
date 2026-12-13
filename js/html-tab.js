@@ -3,10 +3,10 @@
    iframe 에 격리해 페이지 CSS 와 섞이지 않게 하고,
    캡쳐 대상은 iframe 안의 #__shot 요소로 잡는다. */
 
-import { state, DEFAULT_HTML } from './store.js?v=101';
-import * as U from './ui.js?v=101';
-import { extract as extractMeta } from './png-meta.js?v=101';
-import { isPayload, isHtmlPayload, applyHtmlPayload, summarizeHtml } from './doc-io.js?v=101';
+import { state, DEFAULT_HTML } from './store.js?v=102';
+import * as U from './ui.js?v=102';
+import { extract as extractMeta } from './png-meta.js?v=102';
+import { isPayload, isHtmlPayload, applyHtmlPayload, summarizeHtml } from './doc-io.js?v=102';
 
 let frame = null;
 let readyResolve = null;
