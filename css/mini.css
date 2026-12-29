@@ -1,0 +1,16 @@
+/* 간편 모드 전용 */
+.is-mini .brand, .is-mini #tabToggle, .is-mini .save-hint, .is-mini .top-acts,
+.is-mini .topbar > .spacer, .is-mini .settings, .is-mini #insertImage, .is-mini #insertNote,
+.is-mini #resetBtn, .is-mini #collapseBtn, .is-mini #copyBtn, .is-mini #checkerBg,
+.is-mini label.check, .is-mini #appVersion { display: none !important; }
+.is-mini .topbar { height: auto; min-height: var(--topbar-h); }
+.is-mini .mini-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 0; }
+.mini-field { display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.mini-field select, .mini-field input[type="number"] {
+  font: inherit; padding: 3px 6px; border: 1px solid #ccc; border-radius: 6px;
+  background: var(--bg-sunken); color: inherit; max-width: 140px;
+}
+.mini-field input[type="number"] { width: 64px; }
+.is-mini .tabpane.is-active { display: flex; flex-direction: column; min-height: 0; }
+.is-mini .src-wrap { flex: 1 1 0 !important; min-height: 0; }
+.is-mini .src { flex: 1 1 0 !important; height: auto !important; max-height: none !important; }

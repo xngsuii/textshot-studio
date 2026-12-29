@@ -1,21 +1,22 @@
 /* 부팅 · 탭 전환 · 미리보기 갱신 · 저장 */
 
-import { state, loadAll, saveSoon, fontById } from './store.js?v=102';
-import * as TextTab from './text-tab.js?v=102';
-import * as HtmlTab from './html-tab.js?v=102';
-import * as Capture from './capture.js?v=102';
-import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=102';
-import { buildPayload, buildHtmlPayload } from './doc-io.js?v=102';
-import * as SaveDir from './savedir.js?v=102';
-import { ensureFont } from './fonts.js?v=102';
-import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=102';
-import { toast } from './ui.js?v=102';
-import * as Stickers from './stickers.js?v=102';
+import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=103';
+import * as TextTab from './text-tab.js?v=103';
+import * as HtmlTab from './html-tab.js?v=103';
+import * as Capture from './capture.js?v=103';
+import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=103';
+import { buildPayload, buildHtmlPayload } from './doc-io.js?v=103';
+import * as SaveDir from './savedir.js?v=103';
+import { ensureFont } from './fonts.js?v=103';
+import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=103';
+import { toast } from './ui.js?v=103';
+import * as Stickers from './stickers.js?v=103';
+import { initMini } from './mini.js?v=103';
 
 /* index.html 의 app-version 과 짝을 이룬다. 브라우저가 둘 중 하나만 새로
    받으면 화면은 새것인데 동작은 옛것인 상태가 되어 원인 찾기가 어렵다.
    어긋나면 하단에 알려 준다. 고칠 때 두 값을 같이 올릴 것. */
-const APP_VERSION = '102';
+const APP_VERSION = '103';
 
 const $ = (id) => document.getElementById(id);
 
@@ -513,6 +514,8 @@ function boot() {
 
   // 탭 표시·손잡이 위치·첫 렌더를 한 경로로 처리한다
   setTab(state.tab);
+
+  if (MINI) initMini(scheduleRender);
 }
 
 /* 시작하다 넘어지면 화면이 통째로 비어 무엇이 잘못됐는지 알 길이 없다.

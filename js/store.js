@@ -376,7 +376,11 @@ function sweepPhotos() {
    들어갈 자리가 없었다.)
 
    글로 다 만들어 두고 지우기 시작하므로, 만들다 잘못돼도 지워지지 않는다. */
+/* 간편 모드(?mode=mini) — 작업 중인 글과 설정을 덮어쓰지 않도록 저장을 막는다 */
+export const MINI = new URLSearchParams(location.search).get('mode') === 'mini';
+
 function writeAll(pairs) {
+  if (MINI) return;
   const built = pairs.map(([k, make]) => [k, make()]);
   for (const [k] of built) localStorage.removeItem(k);
   for (const [k, v] of built) localStorage.setItem(k, v);
@@ -495,6 +499,12 @@ export function loadAll() {
         : t;
     }
   } catch (e) { console.warn('템플릿 복원 실패', e); }
+
+  // 간편 모드는 설정만 가져오고 글은 빈 상태에서 시작한다
+  if (MINI) {
+    Object.assign(state.text, { source: '', images: [], stickers: [], notes: [] });
+    state.tab = 'text';
+  }
 }
 
 let saveTimer = null;
