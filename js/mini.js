@@ -3,21 +3,251 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=103';
-import * as TextTab from './text-tab.js?v=103';
-import { SKINS } from './skins.js?v=103';
-import { el, toast } from './ui.js?v=103';
+} from './store.js?v=104';
+import { stripMarkers } from './markup.js?v=104';
+import { SKINS } from './skins.js?v=104';
+import { el, toast } from './ui.js?v=104';
+import * as Edit from './mini-edit.js?v=104';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const MODE_KEY = 'textshot-mini:append';   // 바꾸기/이어붙이기 선택만 기억한다
+const $ = (id) => document.getElementById(id);
 
 export function initMini(rerender) {
   document.body.classList.add('is-mini');
   document.title = '발췌 — textshot';
-  const link = el('link', { rel: 'stylesheet', href: 'css/mini.css?v=103' });
-  document.head.appendChild(link);
+  document.head.appendChild(el('link', { rel: 'stylesheet', href: 'css/mini.css?v=104' }));
 
-  const ta = document.getElementById('src');
+  const host = $('stageHost');
+  const names = () => state.text.profiles.map(p => p.name).filter(Boolean);
+
+  /* ── 글 바꾸기와 되돌리기 ── */
+  const past = [];
+  const future = [];
+  let cur = null;          // 고른 자리 { s, e } (원문 기준)
+  let reselect = false;
+
+  function put(src) {
+    state.text.source = src;
+    $('src').value = src;
+    rerender();
+  }
+  function commit(src, sel = null) {
+    if (src === state.text.source) return;
+    past.push(state.text.source);
+    future.length = 0;
+    cur = sel;
+    reselect = !!sel && sel.e > sel.s;
+    put(src);
+  }
+  function step(from, to) {
+    if (!from.length) return;
+    to.push(state.text.source);
+    cur = null;
+    put(from.pop());
+  }
+
+  /* ── 화면 ↔ 원문 ── */
+  function units() {
+    const list = [...host.querySelectorAll('.stage-in [data-ln], .stage-in [data-lf]')]
+      .filter(n => n.dataset.ln !== undefined || !n.querySelector('[data-ln]'));
+    const src = state.text.source;
+    const lines = src.split('\n');
+    const starts = Edit.lineStarts(src);
+    return list.map((node) => {
+      const lf = Number(node.dataset.ln ?? node.dataset.lf);
+      const lt = Number(node.dataset.ln ?? node.dataset.lt);
+      const texts = [];
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        if (!walker.currentNode.parentElement.closest('.mk-sname, .mk-speaker, style')) texts.push(walker.currentNode);
+      }
+      const shown = texts.map(t => t.data).join('');
+      const map = Edit.alignText(lines.slice(lf, lt + 1).join('\n'), shown, names())
+        .map(m => m && [m[0] + starts[lf], m[1] + starts[lf]]);
+      return { node, lf, lt, texts, map };
+    });
+  }
+
+  function readSelection(target) {
+    const sel = getSelection();
+    if (sel.rangeCount && !sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      let s = Infinity, e = -1;
+      for (const u of units()) {
+        let at = 0;
+        for (const t of u.texts) {
+          if (range.intersectsNode(t)) {
+            const a = t === range.startContainer ? range.startOffset : 0;
+            const b = t === range.endContainer ? range.endOffset : t.length;
+            for (let i = a; i < b; i++) {
+              const m = u.map[at + i];
+              if (m) { s = Math.min(s, m[0]); e = Math.max(e, m[1]); }
+            }
+          }
+          at += t.length;
+        }
+      }
+      if (e > s) return { s, e };
+    }
+    // 고른 글이 없으면 누른 문단을 기억한다
+    const node = target?.closest?.('[data-ln], [data-lf]');
+    if (!node || !host.contains(node)) return null;
+    const at = Edit.lineStarts(state.text.source)[Number(node.dataset.ln ?? node.dataset.lf)];
+    return { s: at, e: at };
+  }
+
+  /* 다시 그린 뒤에도 고른 자리를 살려 둔다 — 이어서 다른 서식을 누를 수 있게 */
+  new MutationObserver(() => {
+    if (!reselect || !cur) return;
+    reselect = false;
+    let from = null, to = null;
+    for (const u of units()) {
+      let at = 0;
+      for (const t of u.texts) {
+        for (let i = 0; i < t.length; i++) {
+          const m = u.map[at + i];
+          if (!m || m[0] < cur.s || m[1] > cur.e) continue;
+          from ||= [t, i];
+          to = [t, i + 1];
+        }
+        at += t.length;
+      }
+    }
+    if (from) getSelection().setBaseAndExtent(...from, ...to);
+  }).observe(host, { childList: true });
+
+  document.addEventListener('pointerup', (e) => {
+    if (host.contains(e.target) || (!getSelection().isCollapsed && host.contains(getSelection().anchorNode))) {
+      // 선택이 자리 잡은 뒤에 읽는다
+      setTimeout(() => { cur = readSelection(e.target); }, 0);
+    }
+  });
+
+  /* ── 서식 단추 ── */
+  const lineRange = () => {
+    const starts = Edit.lineStarts(state.text.source);
+    if (!cur) return null;
+    return [Edit.lineOf(starts, cur.s), Edit.lineOf(starts, Math.max(cur.s, cur.e - 1))];
+  };
+  const needLine = () => { const r = lineRange(); if (!r) toast('미리보기에서 문단을 먼저 고르세요'); return r; };
+
+  const mark = (key) => {
+    if (!cur || cur.e <= cur.s) { toast('미리보기에서 글자를 먼저 드래그하세요'); return; }
+    const r = Edit.toggleMark(state.text.source, cur.s, cur.e, key, names());
+    commit(r.src, { s: r.s, e: r.e });
+  };
+  // 줄 단위로 바꾼 뒤에는 그 줄들을 고른 채로 둔다 — 한 번 더 누르면 해제된다
+  const commitLines = (src, [a, b]) => {
+    const starts = Edit.lineStarts(src);
+    commit(src, { s: starts[a], e: starts[b] + src.split('\n')[b].length });
+  };
+  const prefix = (p) => { const r = needLine(); if (r) commitLines(Edit.togglePrefix(state.text.source, ...r, p), r); };
+  const rule = (m) => { const r = needLine(); if (r) commitLines(Edit.toggleRule(state.text.source, r[1], m), r); };
+  const strip = () => {
+    const r = needLine();
+    if (!r) return;
+    const lines = state.text.source.split('\n');
+    lines.splice(r[0], r[1] - r[0] + 1, ...stripMarkers(lines.slice(r[0], r[1] + 1).join('\n')).split('\n'));
+    commit(lines.join('\n'));
+  };
+
+  const btn = (label, title, onClick, cls = '') => {
+    const b = el('button', { type: 'button', class: `fmt-btn ${cls}`, title, onClick });
+    b.innerHTML = label;
+    b.addEventListener('mousedown', e => e.preventDefault());   // 선택이 풀리지 않게
+    return b;
+  };
+
+  const colors = el('span', { class: 'mini-group' });
+  const speaker = el('select', {
+    class: 'mini-speaker',
+    onChange: () => {
+      const r = needLine();
+      if (r) commitLines(Edit.toggleSpeaker(state.text.source, ...r, speaker.value === ' ' ? '' : speaker.value, names()), r);
+      speaker.value = '';
+    },
+  });
+  function buildChoices() {
+    colors.textContent = '';
+    (state.text.style.slots || []).forEach((slot, i) => {
+      const b = btn('<span class="mini-dot"></span>', slot.name, () => mark(`c${i + 1}`));
+      b.firstChild.style.background = slot.color;
+      colors.appendChild(b);
+    });
+    speaker.textContent = '';
+    for (const [v, t] of [['', '프로필'], ...names().map(n => [n, n]), [' ', '프로필 빼기']]) {
+      speaker.appendChild(el('option', { value: v, text: t }));
+    }
+  }
+  buildChoices();
+
+  const toolbar = el('div', { class: 'mini-tools' }, [
+    btn('<b>B</b>', '굵게', () => mark('bold')),
+    btn('<em>I</em>', '기울임', () => mark('italic')),
+    btn('<span class="s-action">*행동*</span>', '행동지문', () => mark('action')),
+    btn('<span class="s-quote">"대사"</span>', '대사', () => mark('quote')),
+    btn('<span class="s-hl">형광</span>', '형광펜1', () => mark('hl')),
+    btn('<span class="s-hl2">형광2</span>', '형광펜2', () => mark('hl2')),
+    colors, speaker,
+    btn('제목', '제목', () => prefix('# ')),
+    btn('부제', '부제목', () => prefix('## ')),
+    btn('인용', '인용구', () => prefix('> ')),
+    btn('— 구분', '고른 문단 아래에 구분선 (다시 누르면 삭제)', () => rule('---')),
+    btn('✂ 분할', '고른 문단 아래에 분할선 (다시 누르면 삭제)', () => rule('===')),
+    btn('서식 삭제', '고른 문단의 서식 걷어내기', strip),
+    btn('✎ 전체', '글 전체 고치기', () => openEditor(null)),
+    btn('↶', '되돌리기 (Ctrl+Z)', () => step(past, future)),
+    btn('↷', '다시 (Ctrl+Shift+Z)', () => step(future, past)),
+  ]);
+
+  /* ── 문단 고치기 ── */
+  const area = el('textarea', { class: 'mini-area', spellcheck: 'false' });
+  const editor = el('div', { class: 'mini-editor', hidden: true }, [
+    area,
+    el('div', { class: 'mini-editor-foot' }, [
+      el('span', { text: 'Ctrl+Enter 적용 · Esc 취소' }),
+      el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: '취소', onClick: () => closeEditor(false) }),
+      el('button', { type: 'button', class: 'btn btn-primary btn-sm', text: '적용', onClick: () => closeEditor(true) }),
+    ]),
+  ]);
+  let editing = null;
+  function openEditor(range) {
+    const lines = state.text.source.split('\n');
+    editing = range || [0, lines.length - 1];
+    area.value = lines.slice(editing[0], editing[1] + 1).join('\n');
+    editor.hidden = false;
+    area.focus();
+  }
+  function closeEditor(apply) {
+    if (!editing) return;
+    const [a, b] = editing;
+    editing = null;
+    editor.hidden = true;
+    if (!apply) return;
+    const lines = state.text.source.split('\n');
+    lines.splice(a, b - a + 1, ...(area.value === '' && lines.length > 1 ? [] : area.value.split('\n')));
+    commit(lines.join('\n'));
+  }
+  host.addEventListener('dblclick', (e) => {
+    const node = e.target.closest('[data-ln], [data-lf]');
+    if (node) openEditor([Number(node.dataset.ln ?? node.dataset.lf), Number(node.dataset.ln ?? node.dataset.lt)]);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (editing) {
+      if (e.key === 'Escape') closeEditor(false);
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
+      else if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopImmediatePropagation(); closeEditor(true); }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest?.('input')) {
+      e.preventDefault();
+      if (e.shiftKey) step(future, past); else step(past, future);
+    }
+  }, true);
+
+  /* ── 아래 설정 줄 ── */
   const select = (options, onChange) => {
     const s = el('select', { onChange: () => onChange(s.value) });
     for (const [v, label] of options) s.appendChild(el('option', { value: v, text: label }));
@@ -45,8 +275,7 @@ export function initMini(rerender) {
       normalizeColumns(state.text.style);
       migrateWeights(state.text.style, style);
       if (t.style && t.profiles?.length) state.text.profiles = clone(t.profiles);
-      TextTab.buildSlotBar(rerender);
-      TextTab.buildProfileBar(rerender);
+      buildChoices();
       sync();
       rerender();
     },
@@ -54,7 +283,7 @@ export function initMini(rerender) {
   // 'script' 는 text-tab.js 의 대본 모양 값
   const skin = select([['', '내 색 그대로'], ['script', '대본'], ...SKINS.map(k => [k.id, k.label])],
     v => set('skin', v));
-  const ratio = select(RATIO_ORDER.map(r => [r, RATIO_LABEL[r] || r]), v => set('ratio', v));
+  const ratio = select(RATIO_ORDER.map(r => [r, RATIO_LABEL[r] || r]), (v) => { set('ratio', v); sync(); });
   const width = number(200, 2000, v => set('width', v));
   const size = number(8, 60, v => set('fontSize', v));
   const split = el('input', { type: 'checkbox', onChange: (e) => set('autoSplit', e.target.checked) });
@@ -68,37 +297,35 @@ export function initMini(rerender) {
     split.checked = !!st.autoSplit;
     split.disabled = !RATIOS[st.ratio];
   }
-  ratio.addEventListener('change', sync);
   tpl.value = templates[state.activeTemplate] ? state.activeTemplate : '';
   sync();
 
-  const append = el('select', {
-    onChange: (e) => { try { localStorage.setItem(MODE_KEY, e.target.value); } catch {} },
-  }, [el('option', { value: '1', text: '이어붙이기' }), el('option', { value: '0', text: '바꾸기' })]);
+  const append = select([['1', '이어붙이기'], ['0', '바꾸기']], (v) => {
+    try { localStorage.setItem(MODE_KEY, v); } catch {}
+  });
   try { append.value = localStorage.getItem(MODE_KEY) || '1'; } catch { append.value = '1'; }
 
-  const bar = el('div', { class: 'mini-bar' }, [
-    field('템플릿', tpl), field('대사 스킨', skin), field('비율', ratio),
-    field('너비', width), field('글자', size), field('넘치면 다음 장', split),
-    field('새로 드래그하면', append),
-  ]);
-  document.querySelector('.topbar').appendChild(bar);
+  /* ── 창 짜기 — 원래 화면의 부품을 옮겨 온다 ── */
+  document.body.appendChild(el('div', { class: 'mini-root' }, [
+    el('div', { class: 'mini-head' }, [$('zoomSeg'), $('zoomRange'), $('splitSeg'), $('saveBtn')]),
+    toolbar,
+    el('div', { class: 'mini-stage' }, [$('previewScroll'), editor]),
+    document.querySelector('.preview-status'),
+    el('div', { class: 'mini-foot' }, [
+      field('템플릿', tpl), field('대사 스킨', skin), field('비율', ratio),
+      field('너비', width), field('글자', size), field('넘치면 다음 장', split),
+      field('새 드래그', append),
+    ]),
+  ]));
 
+  /* ── 확장 프로그램이 보낸 글 ── */
   function receive(text) {
-    const add = append.value === '1' && ta.value.trim() !== '';
-    ta.focus();
-    if (add) ta.setSelectionRange(ta.value.length, ta.value.length);
-    else ta.select();
-    const piece = (add ? '\n\n' : '') + text;
-    // execCommand 로 넣어야 Ctrl+Z 로 되돌릴 수 있다
-    if (!document.execCommand('insertText', false, piece)) {
-      ta.setRangeText(piece, ta.selectionStart, ta.selectionEnd, 'end');
-    }
-    state.text.source = ta.value;
-    rerender();
+    const old = state.text.source;
+    const add = append.value === '1' && old.trim() !== '';
+    const piece = text.replace(/\r\n?/g, '\n');
+    commit(add ? `${old}\n\n${piece}` : piece);
     toast(add ? '이어붙였습니다' : '글을 넣었습니다');
   }
-
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
     if (e.data?.type === 'textshot:text') e.data.texts.forEach(receive);

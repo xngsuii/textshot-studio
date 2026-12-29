@@ -14,7 +14,9 @@ let snap = 'peek';        // peek | half | full
 let dragging = false;
 let onChange = () => {};
 
-export const isMobile = () => window.matchMedia(MOBILE).matches;
+// 간편 모드(?mode=mini)는 창이 좁아도 모바일 화면으로 바꾸지 않는다
+export const isMobile = () => new URLSearchParams(location.search).get('mode') !== 'mini'
+  && window.matchMedia(MOBILE).matches;
 
 function viewport() {
   const v = window.visualViewport;
