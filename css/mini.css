@@ -2,22 +2,31 @@
 body.is-mini { overflow: hidden; }
 .is-mini .topbar, .is-mini .workspace { display: none !important; }
 .mini-root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
-.mini-head, .mini-tools, .mini-foot { display: flex; flex-wrap: wrap; align-items: center; flex: none; }
-.mini-head { gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.mini-head #zoomRange { flex: 1 1 60px; min-width: 40px; }
-.mini-head #saveBtn { margin-left: auto; }
-.mini-tools { gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.mini-group { display: contents; }
-.mini-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.mini-head { display: flex; flex-wrap: wrap; align-items: center; flex: none; gap: 8px;
+  padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.mini-head #zoomRange { flex: 0 1 60px; width: 60px; min-width: 36px; }
+.mini-head-end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.mini-head .mini-mode { width: auto; }
+.mini-head .mini-mode button { flex: none; padding: 0 9px; white-space: nowrap; }
+.mini-head .mini-mode button.is-active { background: var(--fg); color: var(--bg); }
+/* 서식 바 — 좁은 창이라도 PC 화면과 같은 모양으로 */
+.is-mini .mini-root .fmt-bar { padding: 8px 12px; gap: 5px; }
+.is-mini .mini-root .fmt-row { flex-wrap: wrap; overflow: visible; }
+.is-mini .mini-root .fmt-row-prof { flex-wrap: nowrap; }
+.is-mini .mini-root .fmt-btn { height: 26px; padding: 0 4.5px; font-size: 12px; }
+.is-mini .mini-root .fmt-row-prof .fmt-tag { line-height: 26px; }
+.is-mini .mini-root .fmt-group { flex-wrap: wrap; }
+.is-mini .mini-speakers { flex: 1 1 0; min-width: 0; row-gap: 1px; max-height: 80px; overflow-y: auto; }
 .mini-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-sunken); }
 .mini-stage .preview-scroll { flex: 1 1 0; min-height: 0; padding: 14px; }
-.mini-foot { gap: 6px 12px; padding: 8px 10px; border-top: 1px solid var(--line); }
-.mini-field { display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
-.mini-field select, .mini-field input[type="number"], .mini-speaker {
-  font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: 6px;
-  background: var(--bg-sunken); color: inherit; max-width: 130px;
-}
-.mini-field input[type="number"] { width: 60px; }
+.mini-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.mini-foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mini-field { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.mini-field.is-wide .fsel { width: 140px; }
+.mini-field.is-ratio .fsel { width: 72px; }
+.mini-foot input[type="number"] { width: 60px; }
+.mini-foot .tgl { font-size: 12px; white-space: nowrap; }
+.mini-foot .tgl.is-off { opacity: .4; cursor: default; }
 .is-mini #stageHost [data-lf], .is-mini #stageHost [data-ln] { cursor: text !important; user-select: text; -webkit-user-select: text; }
 .mini-editor { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 30; padding: 8px;
   background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 28px rgba(20,30,30,.22); }
@@ -26,3 +35,7 @@ body.is-mini { overflow: hidden; }
   font: inherit; font-size: 14px; line-height: 1.7; background: transparent; color: inherit; }
 .mini-editor-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11.5px; color: var(--fg-3); }
 .mini-editor-foot span { margin-right: auto; }
+/* 좁은 창의 모바일 규칙이 입력칸을 키우지 않게 — PC 크기로 */
+.is-mini .mini-foot input[type="number"] { width: 68px; height: 28px; font-size: 13px; }
+.is-mini .mini-foot .fsel { height: 28px; }
+.is-mini .mini-foot .fsel-name { font-size: 13px; }

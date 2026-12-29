@@ -1,22 +1,22 @@
 /* 부팅 · 탭 전환 · 미리보기 갱신 · 저장 */
 
-import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=104';
-import * as TextTab from './text-tab.js?v=104';
-import * as HtmlTab from './html-tab.js?v=104';
-import * as Capture from './capture.js?v=104';
-import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=104';
-import { buildPayload, buildHtmlPayload } from './doc-io.js?v=104';
-import * as SaveDir from './savedir.js?v=104';
-import { ensureFont } from './fonts.js?v=104';
-import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=104';
-import { toast } from './ui.js?v=104';
-import * as Stickers from './stickers.js?v=104';
-import { initMini } from './mini.js?v=104';
+import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=105';
+import * as TextTab from './text-tab.js?v=105';
+import * as HtmlTab from './html-tab.js?v=105';
+import * as Capture from './capture.js?v=105';
+import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=105';
+import { buildPayload, buildHtmlPayload } from './doc-io.js?v=105';
+import * as SaveDir from './savedir.js?v=105';
+import { ensureFont } from './fonts.js?v=105';
+import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=105';
+import { toast } from './ui.js?v=105';
+import * as Stickers from './stickers.js?v=105';
+import { initMini } from './mini.js?v=105';
 
 /* index.html 의 app-version 과 짝을 이룬다. 브라우저가 둘 중 하나만 새로
    받으면 화면은 새것인데 동작은 옛것인 상태가 되어 원인 찾기가 어렵다.
    어긋나면 하단에 알려 준다. 고칠 때 두 값을 같이 올릴 것. */
-const APP_VERSION = '104';
+const APP_VERSION = '105';
 
 const $ = (id) => document.getElementById(id);
 
@@ -65,8 +65,7 @@ function fitScale() {
   const availH = (box.clientHeight - padY) * 0.98;
   const natW = h.offsetWidth || 1;
   const natH = h.offsetHeight || 1;
-  // 간편 창은 좁아서 너비에만 맞춘다. 긴 글은 아래로 굴려 본다.
-  const z = Math.min(1, availW / natW, MINI ? 1 : availH / natH);
+  const z = Math.min(1, availW / natW, availH / natH);
   if (keep !== 1) applyScale(keep);
   return Math.max(0.05, z);
 }
