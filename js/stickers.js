@@ -14,8 +14,8 @@
    - 그림자: 돌리지 않은 바깥 칸에 drop-shadow 를 건다. 그림을 돌려도
      그림자는 늘 아래로 떨어진다. */
 
-import { state } from './store.js?v=105';
-import * as U from './ui.js?v=105';
+import { state } from './store.js?v=106';
+import * as U from './ui.js?v=106';
 
 const SRC_MAX = 1600;                 // 담아 둘 원본의 긴 변
 const MIN_W = 0.03;                   // 판 너비 대비 가장 작은 크기

@@ -1,22 +1,22 @@
 /* 부팅 · 탭 전환 · 미리보기 갱신 · 저장 */
 
-import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=105';
-import * as TextTab from './text-tab.js?v=105';
-import * as HtmlTab from './html-tab.js?v=105';
-import * as Capture from './capture.js?v=105';
-import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=105';
-import { buildPayload, buildHtmlPayload } from './doc-io.js?v=105';
-import * as SaveDir from './savedir.js?v=105';
-import { ensureFont } from './fonts.js?v=105';
-import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=105';
-import { toast } from './ui.js?v=105';
-import * as Stickers from './stickers.js?v=105';
-import { initMini } from './mini.js?v=105';
+import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=106';
+import * as TextTab from './text-tab.js?v=106';
+import * as HtmlTab from './html-tab.js?v=106';
+import * as Capture from './capture.js?v=106';
+import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=106';
+import { buildPayload, buildHtmlPayload } from './doc-io.js?v=106';
+import * as SaveDir from './savedir.js?v=106';
+import { ensureFont } from './fonts.js?v=106';
+import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=106';
+import { toast } from './ui.js?v=106';
+import * as Stickers from './stickers.js?v=106';
+import { initMini } from './mini.js?v=106';
 
 /* index.html 의 app-version 과 짝을 이룬다. 브라우저가 둘 중 하나만 새로
    받으면 화면은 새것인데 동작은 옛것인 상태가 되어 원인 찾기가 어렵다.
    어긋나면 하단에 알려 준다. 고칠 때 두 값을 같이 올릴 것. */
-const APP_VERSION = '105';
+const APP_VERSION = '106';
 
 const $ = (id) => document.getElementById(id);
 
@@ -520,8 +520,25 @@ function boot() {
 
 /* 시작하다 넘어지면 화면이 통째로 비어 무엇이 잘못됐는지 알 길이 없다.
    막대에 적어 두고, 자세한 것은 콘솔로 넘긴다. */
+/* 패널(iframe) 안의 간편 모드는 확장 프로그램이 설정을 가져다 놓은 뒤에 시작한다.
+   다른 사이트 안에서는 브라우저가 저장 공간을 따로 주기 때문이다. */
+function settingsFromExtension() {
+  return new Promise((resolve) => {
+    const done = (found) => { clearTimeout(timer); window.removeEventListener('message', on); resolve(found); };
+    const on = (e) => {
+      if (e.source === window && e.data?.type === 'textshot:settings') done(e.data.found);
+    };
+    const timer = setTimeout(() => done(false), 3000);
+    window.addEventListener('message', on);
+    window.postMessage({ type: 'textshot:need-settings' }, location.origin);
+  });
+}
+const embedded = MINI && window.parent !== window;
+const found = embedded ? await settingsFromExtension() : true;
+
 try {
   boot();
+  if (!found) toast('발췌기 사이트를 한 번 열면 저장된 설정을 가져옵니다');
 } catch (e) {
   console.error(e);
   const el = document.getElementById('statusMsg');

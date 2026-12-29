@@ -4,11 +4,13 @@ body.is-mini { overflow: hidden; }
 .mini-root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
 .mini-head { display: flex; flex-wrap: wrap; align-items: center; flex: none; gap: 8px;
   padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.mini-head #zoomRange { flex: 0 1 60px; width: 60px; min-width: 36px; }
-.mini-head-end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.mini-head .mini-mode { width: auto; }
-.mini-head .mini-mode button { flex: none; padding: 0 9px; white-space: nowrap; }
-.mini-head .mini-mode button.is-active { background: var(--fg); color: var(--bg); }
+.mini-head #zoomRange { flex: 0 1 120px; width: 120px; min-width: 60px; }
+.mini-head-end { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.mini-head-end #saveBtn { margin-left: 4px; }
+.mini-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--fg-2); }
+.mini-icon:hover { background: var(--bg-hover); color: var(--fg); }
+.mini-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mini-unit { color: var(--fg-3); margin-left: -2px; }
 /* 서식 바 — 좁은 창이라도 PC 화면과 같은 모양으로 */
 .is-mini .mini-root .fmt-bar { padding: 8px 12px; gap: 5px; }
 .is-mini .mini-root .fmt-row { flex-wrap: wrap; overflow: visible; }

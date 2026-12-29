@@ -3,20 +3,19 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=105';
-import { stripMarkers } from './markup.js?v=105';
-import { SKINS } from './skins.js?v=105';
-import { el, toast, fontSelect, seg, toggle } from './ui.js?v=105';
-import * as Edit from './mini-edit.js?v=105';
+} from './store.js?v=106';
+import { stripMarkers } from './markup.js?v=106';
+import { SKINS } from './skins.js?v=106';
+import { el, toast, fontSelect, toggle } from './ui.js?v=106';
+import * as Edit from './mini-edit.js?v=106';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const MODE_KEY = 'textshot-mini:append';   // 바꾸기/이어붙이기 선택만 기억한다
 const $ = (id) => document.getElementById(id);
 
 export function initMini(rerender) {
   document.body.classList.add('is-mini');
   document.title = '발췌 — textshot';
-  document.head.appendChild(el('link', { rel: 'stylesheet', href: 'css/mini.css?v=105' }));
+  document.head.appendChild(el('link', { rel: 'stylesheet', href: 'css/mini.css?v=106' }));
 
   const host = $('stageHost');
   const names = () => state.text.profiles.map(p => p.name).filter(Boolean);
@@ -210,8 +209,6 @@ export function initMini(rerender) {
       group([
         btn('서식 삭제', '고른 문단의 서식 걷어내기', strip),
         btn('전체 수정', '글 전체 고치기', () => openEditor(null)),
-        btn('되돌리기', 'Ctrl+Z', () => step(past, future)),
-        btn('다시', 'Ctrl+Shift+Z', () => step(future, past)),
       ]),
     ]),
   ]);
@@ -271,8 +268,8 @@ export function initMini(rerender) {
       onChange(v);
     },
   });
-  const field = (label, control, cls = '') => el('div', { class: `mini-field ${cls}`.trim() },
-    [el('span', { text: label }), control]);
+  const field = (label, control, cls = '', unit = '') => el('div', { class: `mini-field ${cls}`.trim() },
+    [el('span', { text: label }), control, unit ? el('span', { class: 'mini-unit', text: unit }) : null]);
   const set = (key, value) => { state.text.style[key] = value; rerender(); };
   const dropdown = (value, options, onChange) =>
     fontSelect(value, options.map(([v, label]) => ({ value: v, label })), onChange);
@@ -322,23 +319,25 @@ export function initMini(rerender) {
     top.textContent = '';
     top.append(field('템플릿', tpl, 'is-wide'), field('대사 스킨', skin, 'is-wide'), sign);
     bottom.textContent = '';
-    bottom.append(field('비율', ratio, 'is-ratio'), field('너비', width), field('글자', size), split);
+    bottom.append(field('비율', ratio, 'is-ratio'), field('너비', width, '', 'px'), field('글자', size, '', 'px'), split);
   }
   buildSettings();
 
-  let mode = '0';   // 기본은 바꾸기
-  try { mode = localStorage.getItem(MODE_KEY) || '0'; } catch {}
-  const append = seg(mode, [['0', '바꾸기'], ['1', '이어붙이기']], (v) => {
-    mode = v;
-    try { localStorage.setItem(MODE_KEY, v); } catch {}
-  });
-  append.classList.add('mini-mode');
-  append.title = '새로 드래그한 글을 넣는 방식';
+  const icon = (path, title, onClick) => {
+    const b = el('button', { type: 'button', class: 'mini-icon', title, 'aria-label': title, onClick });
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+    b.addEventListener('mousedown', e => e.preventDefault());
+    return b;
+  };
+  const history = el('div', { class: 'mini-head-end' }, [
+    icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '되돌리기 (Ctrl+Z)', () => step(past, future)),
+    icon('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.500a5.5 5.5 0 0 0 0 11H13"/>', '다시 (Ctrl+Shift+Z)', () => step(future, past)),
+    $('saveBtn'),
+  ]);
 
   /* ── 창 짜기 — 원래 화면의 부품을 옮겨 온다 ── */
   document.body.appendChild(el('div', { class: 'mini-root' }, [
-    el('div', { class: 'mini-head' }, [$('zoomSeg'), $('zoomRange'), $('splitSeg'),
-      el('div', { class: 'mini-head-end' }, [append, $('saveBtn')])]),
+    el('div', { class: 'mini-head' }, [$('zoomSeg'), $('zoomRange'), $('splitSeg'), history]),
     toolbar,
     el('div', { class: 'mini-stage' }, [$('previewScroll'), editor]),
     document.querySelector('.preview-status'),
@@ -351,16 +350,16 @@ export function initMini(rerender) {
   refit.observe(host);
 
   /* ── 확장 프로그램이 보낸 글 ── */
-  function receive(text) {
+  function receive({ text, append }) {
     const old = state.text.source;
-    const add = mode === '1' && old.trim() !== '';
+    const add = append && old.trim() !== '';
     const piece = text.replace(/\r\n?/g, '\n');
     commit(add ? `${old}\n\n${piece}` : piece);
-    toast(add ? '이어붙였습니다' : '글을 넣었습니다');
+    toast(add ? '이어 넣었습니다' : '글을 넣었습니다');
   }
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
-    if (e.data?.type === 'textshot:text') e.data.texts.forEach(receive);
+    if (e.data?.type === 'textshot:text') e.data.items.forEach(receive);
     if (e.data?.type === 'textshot:hello') window.postMessage({ type: 'textshot:ready' }, location.origin);
   });
   window.postMessage({ type: 'textshot:ready' }, location.origin);
