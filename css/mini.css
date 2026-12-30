@@ -1,10 +1,14 @@
-/* 간편 모드 전용 — 위: 확대·저장 / 서식 / 미리보기 / 아래: 설정 */
+/* 간편 모드 전용 — 위: 탭·저장 / 서식 또는 캔버스 설정 / 미리보기 / 아래: 크기·확대 */
 body.is-mini { overflow: hidden; }
 .is-mini .topbar, .is-mini .workspace { display: none !important; }
 .mini-root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
-.mini-head { display: flex; flex-wrap: wrap; align-items: center; flex: none; gap: 8px;
-  padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.mini-head #zoomRange { flex: 0 1 120px; width: 120px; min-width: 60px; }
+.mini-head { display: flex; align-items: center; flex: none; gap: 8px;
+  padding: 0 10px; border-bottom: 1px solid var(--line); }
+/* 탭 — 원래 화면의 설정 탭 모양 그대로 */
+.is-mini .mini-head .set-tabs { display: flex; align-self: flex-end; gap: 2px; padding: 4px 0 0; border: 0; }
+.is-mini .mini-head .set-ink { top: 4px; bottom: -1px; }
+.is-mini .mini-head .set-tab { min-width: 62px; height: auto; padding: 6px 8px 7px; font-size: 11px; gap: 3px; }
+.mini-tab-ico { display: block; height: 16px; }
 .mini-head-end { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .mini-head-end #saveBtn { margin-left: 4px; }
 .mini-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--fg-2); }
@@ -12,6 +16,7 @@ body.is-mini { overflow: hidden; }
 .mini-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mini-unit { color: var(--fg-3); margin-left: -2px; }
 /* 서식 바 — 좁은 창이라도 PC 화면과 같은 모양으로 */
+.is-mini .mini-root .fmt-bar[hidden], .mini-canvas[hidden] { display: none; }
 .is-mini .mini-root .fmt-bar { padding: 8px 12px; gap: 5px; }
 .is-mini .mini-root .fmt-row { flex-wrap: wrap; overflow: visible; }
 .is-mini .mini-root .fmt-row-prof { flex-wrap: nowrap; }
@@ -21,14 +26,24 @@ body.is-mini { overflow: hidden; }
 .is-mini .mini-speakers { flex: 1 1 0; min-width: 0; row-gap: 1px; max-height: 80px; overflow-y: auto; }
 .mini-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-sunken); }
 .mini-stage .preview-scroll { flex: 1 1 0; min-height: 0; padding: 14px; }
-.mini-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
-.mini-foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.mini-field { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
-.mini-field.is-wide .fsel { width: 140px; }
+.mini-canvas { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.mini-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.mini-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.mini-mark { position: absolute; border-radius: 5px; background: rgba(20, 160, 150, .13); box-shadow: 0 0 0 1.5px rgba(20, 140, 132, .55); }
+.mini-status { flex: none; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-left: 0; }
+.mini-status #splitSeg { margin-left: 8px; }
+.is-mini .mini-status .preview-status { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
+  border: 0; height: 36px; padding: 0 8px 0 12px; }
+.is-mini #appVersion, .is-mini #zoomLabel { display: none !important; }
+.is-mini .preview-status .status-msg { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mini-zoom { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.is-mini .mini-zoom .seg-btn, .is-mini .mini-status #splitSeg .seg-btn { height: 20px; min-width: 0; padding: 0 7px; font-size: 10.5px; }
+.is-mini .mini-zoom #zoomRange { flex: none; width: 110px; }
+.mini-field { display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.mini-field.is-wide .fsel { width: 112px; }
 .mini-field.is-ratio .fsel { width: 72px; }
-.mini-foot input[type="number"] { width: 60px; }
-.mini-foot .tgl { font-size: 12px; white-space: nowrap; }
-.mini-foot .tgl.is-off { opacity: .4; cursor: default; }
+.mini-canvas .tgl { font-size: 12px; white-space: nowrap; }
+.mini-canvas .tgl.is-off { opacity: .4; cursor: default; }
 .is-mini #stageHost [data-lf], .is-mini #stageHost [data-ln] { cursor: text !important; user-select: text; -webkit-user-select: text; }
 .mini-editor { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 30; padding: 8px;
   background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 28px rgba(20,30,30,.22); }
@@ -38,6 +53,14 @@ body.is-mini { overflow: hidden; }
 .mini-editor-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11.5px; color: var(--fg-3); }
 .mini-editor-foot span { margin-right: auto; }
 /* 좁은 창의 모바일 규칙이 입력칸을 키우지 않게 — PC 크기로 */
-.is-mini .mini-foot input[type="number"] { width: 68px; height: 28px; font-size: 13px; }
-.is-mini .mini-foot .fsel { height: 28px; }
-.is-mini .mini-foot .fsel-name { font-size: 13px; }
+.is-mini .mini-canvas input[type="number"] { width: 60px; height: 28px; font-size: 13px; }
+.is-mini .mini-canvas .fsel { height: 28px; }
+.is-mini .mini-canvas .fsel-name { font-size: 13px; }
+/* 캔버스 설정은 두 줄에 담는다 */
+.is-mini .mini-canvas input[type="number"] { width: 48px; padding: 0 6px; }
+.is-mini .mini-canvas .mini-row { column-gap: 8px; }
+.is-mini .mini-field.is-ratio .fsel { width: 66px; }
+.is-mini .mini-canvas .tgl { gap: 5px; padding: 0; }
+.is-mini .toast { white-space: nowrap; }
+.is-mini .mini-canvas input[type="number"] { width: 52px; appearance: textfield; -moz-appearance: textfield; }
+.is-mini .mini-canvas input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

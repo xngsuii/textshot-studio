@@ -3,11 +3,11 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=106';
-import { stripMarkers } from './markup.js?v=106';
-import { SKINS } from './skins.js?v=106';
-import { el, toast, fontSelect, toggle } from './ui.js?v=106';
-import * as Edit from './mini-edit.js?v=106';
+} from './store.js?v=107';
+import { stripMarkers } from './markup.js?v=107';
+import { SKINS } from './skins.js?v=107';
+import { el, toast, fontSelect, toggle } from './ui.js?v=107';
+import * as Edit from './mini-edit.js?v=107';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 export function initMini(rerender) {
   document.body.classList.add('is-mini');
   document.title = '발췌 — textshot';
-  document.head.appendChild(el('link', { rel: 'stylesheet', href: 'css/mini.css?v=106' }));
+  document.head.appendChild(el('link', { rel: 'stylesheet', href: 'css/mini.css?v=107' }));
 
   const host = $('stageHost');
   const names = () => state.text.profiles.map(p => p.name).filter(Boolean);
@@ -36,7 +36,7 @@ export function initMini(rerender) {
     past.push(state.text.source);
     future.length = 0;
     cur = sel;
-    reselect = !!sel && sel.e > sel.s;
+    reselect = !!sel && !sel.block && sel.e > sel.s;
     put(src);
   }
   function step(from, to) {
@@ -44,6 +44,7 @@ export function initMini(rerender) {
     to.push(state.text.source);
     cur = null;
     put(from.pop());
+    repaint();
   }
 
   /* ── 화면 ↔ 원문 ── */
@@ -92,12 +93,41 @@ export function initMini(rerender) {
     // 고른 글이 없으면 누른 문단을 기억한다
     const node = target?.closest?.('[data-ln], [data-lf]');
     if (!node || !host.contains(node)) return null;
-    const at = Edit.lineStarts(state.text.source)[Number(node.dataset.ln ?? node.dataset.lf)];
-    return { s: at, e: at };
+    // 문단만 눌렀을 때는 그 덩어리 전체를 고른 것으로 본다
+    const src = state.text.source;
+    const starts = Edit.lineStarts(src);
+    const lf = Number(node.dataset.ln ?? node.dataset.lf);
+    const lt = Number(node.dataset.ln ?? node.dataset.lt);
+    return { s: starts[lf], e: starts[lt] + src.split('\n')[lt].length, block: true };
   }
+
+  /* ── 고른 문단 표시 ──
+     그림에 찍히지 않도록 미리보기 바깥에 덧씌운다. */
+  const marks = el('div', { class: 'mini-marks', 'aria-hidden': 'true' });
+  function paintMarks() {
+    marks.textContent = '';
+    const box = marks.parentElement?.getBoundingClientRect();
+    if (!cur || !box) return;
+    const starts = Edit.lineStarts(state.text.source);
+    const a = Edit.lineOf(starts, cur.s);
+    const b = Edit.lineOf(starts, Math.max(cur.s, cur.e - 1));
+    for (const u of units()) {
+      if (u.lt < a || u.lf > b) continue;
+      const r = u.node.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const m = el('div', { class: 'mini-mark' });
+      Object.assign(m.style, {
+        left: `${r.left - box.left - 4}px`, top: `${r.top - box.top - 3}px`,
+        width: `${r.width + 8}px`, height: `${r.height + 6}px`,
+      });
+      marks.appendChild(m);
+    }
+  }
+  const repaint = () => requestAnimationFrame(paintMarks);
 
   /* 다시 그린 뒤에도 고른 자리를 살려 둔다 — 이어서 다른 서식을 누를 수 있게 */
   new MutationObserver(() => {
+    repaint();
     if (!reselect || !cur) return;
     reselect = false;
     let from = null, to = null;
@@ -119,7 +149,7 @@ export function initMini(rerender) {
   document.addEventListener('pointerup', (e) => {
     if (host.contains(e.target) || (!getSelection().isCollapsed && host.contains(getSelection().anchorNode))) {
       // 선택이 자리 잡은 뒤에 읽는다
-      setTimeout(() => { cur = readSelection(e.target); }, 0);
+      setTimeout(() => { cur = readSelection(e.target); paintMarks(); }, 0);
     }
   });
 
@@ -132,14 +162,14 @@ export function initMini(rerender) {
   const needLine = () => { const r = lineRange(); if (!r) toast('미리보기에서 문단을 먼저 고르세요'); return r; };
 
   const mark = (key) => {
-    if (!cur || cur.e <= cur.s) { toast('미리보기에서 글자를 먼저 드래그하세요'); return; }
+    if (!cur || cur.block || cur.e <= cur.s) { toast('미리보기에서 글자를 먼저 드래그하세요'); return; }
     const r = Edit.toggleMark(state.text.source, cur.s, cur.e, key, names());
     commit(r.src, { s: r.s, e: r.e });
   };
   // 줄 단위로 바꾼 뒤에는 그 줄들을 고른 채로 둔다 — 한 번 더 누르면 해제된다
   const commitLines = (src, [a, b]) => {
     const starts = Edit.lineStarts(src);
-    commit(src, { s: starts[a], e: starts[b] + src.split('\n')[b].length });
+    commit(src, { s: starts[a], e: starts[b] + src.split('\n')[b].length, block: cur?.block });
   };
   const prefix = (p) => { const r = needLine(); if (r) commitLines(Edit.togglePrefix(state.text.source, ...r, p), r); };
   const rule = (m) => { const r = needLine(); if (r) commitLines(Edit.toggleRule(state.text.source, r[1], m), r); };
@@ -288,8 +318,8 @@ export function initMini(rerender) {
     rerender();
   }
 
-  const top = el('div', { class: 'mini-foot-row' });
-  const bottom = el('div', { class: 'mini-foot-row' });
+  const top = el('div', { class: 'mini-row' });
+  const bottom = el('div', { class: 'mini-row' });
   function buildSettings() {
     const st = state.text.style;
     const tpl = dropdown(templates[state.activeTemplate] ? state.activeTemplate : '',
@@ -336,13 +366,58 @@ export function initMini(rerender) {
   ]);
 
   /* ── 창 짜기 — 원래 화면의 부품을 옮겨 온다 ── */
+  const canvas = el('div', { class: 'mini-canvas', hidden: true }, [top, bottom]);
+  const ink = el('span', { class: 'set-ink' });
+  const tabIcon = (svg) => {
+    const box = el('span', { class: 'mini-tab-ico' });
+    box.innerHTML = `<svg class="set-ico" viewBox="0 0 16 16" aria-hidden="true">${svg}</svg>`;
+    return box;
+  };
+  let activeTab = 'body';
+  const tabs = [
+    // 「Aa」
+    ['body', '본문', '<path d="M1.5 12.5 5 3.5l3.500 9M2.800 9.3h4.4"/><circle cx="11.8" cy="10" r="2.4"/><path d="M14.200 7.4v5.1"/>', toolbar],
+    // 원래 화면의 「캔버스」 그림
+    ['canvas', '캔버스', '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.500 10.5l3-2.5 3 2.2 2.500-2 2.500 2"/>', canvas],
+  ].map(([id, label, svg, pane]) => {
+    const b = el('button', { type: 'button', class: 'set-tab', onClick: () => showTab(id) },
+      [tabIcon(svg), el('span', { text: label })]);
+    return { id, b, pane };
+  });
+  const tabBar = el('div', { class: 'set-tabs mini-tabs' }, [ink, ...tabs.map(t => t.b)]);
+  function moveInk() {
+    const on = tabs.find(t => t.id === activeTab).b;
+    ink.style.width = `${on.offsetWidth}px`;
+    ink.style.transform = `translateX(${on.offsetLeft}px)`;
+    ink.style.opacity = '1';
+  }
+  function showTab(id) {
+    activeTab = id;
+    for (const t of tabs) {
+      t.b.classList.toggle('is-active', t.id === id);
+      t.pane.hidden = t.id !== id;
+    }
+    moveInk();
+  }
+
+  const status = document.querySelector('.preview-status');
+  status.append(el('div', { class: 'mini-zoom' }, [$('zoomSeg'), $('zoomRange')]));
+
   document.body.appendChild(el('div', { class: 'mini-root' }, [
-    el('div', { class: 'mini-head' }, [$('zoomSeg'), $('zoomRange'), $('splitSeg'), history]),
+    el('div', { class: 'mini-head' }, [tabBar, history]),
     toolbar,
-    el('div', { class: 'mini-stage' }, [$('previewScroll'), editor]),
-    document.querySelector('.preview-status'),
-    el('div', { class: 'mini-foot' }, [top, bottom]),
+    canvas,
+    el('div', { class: 'mini-stage' }, [$('previewScroll'), marks, editor]),
+    el('div', { class: 'mini-status' }, [$('splitSeg'), status]),
   ]));
+  showTab('body');
+  // 글꼴이 늦게 오면 탭 폭이 바뀐다. 그때마다 청록 판을 다시 맞춘다.
+  const inkFit = new ResizeObserver(moveInk);
+  tabs.forEach(t => inkFit.observe(t.b));
+  $('previewScroll').addEventListener('scroll', paintMarks);
+  window.addEventListener('resize', repaint);
+  $('zoomSeg').addEventListener('click', repaint);
+  $('zoomRange').addEventListener('input', repaint);
 
   // 칸 크기나 글꼴이 바뀌면 「맞춤」배율을 다시 잡는다
   const refit = new ResizeObserver(() => window.dispatchEvent(new Event('resize')));
