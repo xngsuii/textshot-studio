@@ -3,11 +3,11 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=110';
-import { stripMarkers } from './markup.js?v=110';
-import { SKINS } from './skins.js?v=110';
-import { el, toast, fontSelect, toggle } from './ui.js?v=110';
-import * as Edit from './mini-edit.js?v=110';
+} from './store.js?v=111';
+import { stripMarkers } from './markup.js?v=111';
+import { SKINS } from './skins.js?v=111';
+import { el, toast, fontSelect, toggle } from './ui.js?v=111';
+import * as Edit from './mini-edit.js?v=111';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -17,7 +17,7 @@ export function initMini(rerender) {
   document.title = '발췌 — textshot';
   const reveal = () => document.documentElement.classList.remove('mini-boot');
   document.head.appendChild(el('link', {
-    rel: 'stylesheet', href: 'css/mini.css?v=110', onLoad: reveal, onError: reveal,
+    rel: 'stylesheet', href: 'css/mini.css?v=111', onLoad: reveal, onError: reveal,
   }));
 
   const host = $('stageHost');
@@ -329,7 +329,11 @@ export function initMini(rerender) {
       applyTemplate);
     // 'script' 는 text-tab.js 의 대본 모양 값. 고르는 칩은 원래 화면의 것과 같다.
     const chips = el('div', { class: 'mini-skins', role: 'group', 'aria-label': '대사 스킨' },
-      [['', '없음'], ['script', '대본'], ...SKINS.map(k => [k.id, k.label])].map(([id, label]) => {
+      // 윗줄: 없음·투명·카카오톡 / 아랫줄: 대본·다크·아이메시지
+      ['', 'clear', 'kakao', 'script', 'dark', 'imessage']
+        .map(id => [id, id === '' ? '없음' : id === 'script' ? '대본' : SKINS.find(k => k.id === id)?.label])
+        .filter(([, label]) => label)
+        .map(([id, label]) => {
         const on = (st.skin || '') === id;
         return el('button', {
           type: 'button', class: `skin-card${on ? ' is-on' : ''}`, 'aria-pressed': String(on),
@@ -343,11 +347,6 @@ export function initMini(rerender) {
     width.value = st.width;
     size.value = st.fontSize;
     const split = toggle('자동 분할', st.autoSplit, v => set('autoSplit', v));
-    if (!RATIOS[st.ratio]) {
-      split.classList.add('is-off');
-      split.title = '비율을 정하면 쓸 수 있어요';
-      split.querySelector('input').disabled = true;
-    }
     const signInput = (key, label) => el('input', {
       type: 'text', value: st[key] || '', placeholder: label, 'aria-label': label,
       onInput: (e) => set(key, e.target.value),
@@ -363,9 +362,10 @@ export function initMini(rerender) {
     canvas.textContent = '';
     canvas.append(
       el('div', { class: 'mini-grid' }, [
-        label('템플릿'), tpl, label('비율'), ratio,
-        label('너비'), unit(width), label('글자'), unit(size),
-        el('div', { class: 'mini-split' }, [split]),
+        label('템플릿'), tpl, label('너비'), unit(width),
+        label('비율'), ratio, label('글자'), unit(size),
+        // 자동 분할은 비율을 정했을 때만 나온다
+        RATIOS[st.ratio] ? el('div', { class: 'mini-split' }, [split]) : null,
       ]),
       chips,
     );

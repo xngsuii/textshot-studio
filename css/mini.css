@@ -91,7 +91,7 @@ body.is-mini { overflow: hidden; }
 /* 캔버스 탭 — 왼쪽은 값, 오른쪽은 대사 스킨 */
 .is-mini .mini-canvas.is-split { flex-direction: row; align-items: stretch; gap: 10px; }
 .is-mini .mini-canvas.is-split[hidden] { display: none; }
-.mini-grid { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1.4fr) auto minmax(0, 1fr);
+.mini-grid { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 68px; align-content: start;
   align-items: center; gap: 6px 5px; }
 .mini-label { font-size: 12px; white-space: nowrap; }
 .is-mini .mini-grid .fsel { width: 100%; min-width: 0; }
