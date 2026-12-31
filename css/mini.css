@@ -88,3 +88,18 @@ body.is-mini { overflow: hidden; }
 /* 미리보기는 빈 자리 가운데에. 긴 글은 margin:auto 라 위가 잘리지 않는다 */
 .mini-stage .preview-scroll { display: flex; flex-direction: column; }
 .is-mini .mini-stage .stage-sizer { flex: none; margin: auto; }
+/* 캔버스 탭 — 왼쪽은 값, 오른쪽은 대사 스킨 */
+.is-mini .mini-canvas.is-split { flex-direction: row; align-items: stretch; gap: 10px; }
+.is-mini .mini-canvas.is-split[hidden] { display: none; }
+.mini-grid { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1.4fr) auto minmax(0, 1fr);
+  align-items: center; gap: 6px 5px; }
+.mini-label { font-size: 12px; white-space: nowrap; }
+.is-mini .mini-grid .fsel { width: 100%; min-width: 0; }
+.mini-num { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: 12px; }
+.is-mini .mini-canvas .mini-num input[type="number"] { width: 100%; min-width: 0; max-width: 52px; }
+.mini-num .mini-unit { margin: 0; }
+.mini-split { grid-column: 1 / -1; font-size: 12px; }
+.mini-skins { flex: none; display: grid; grid-template-columns: repeat(3, auto); grid-auto-rows: 28px; align-content: start; gap: 6px 4px;
+  padding-left: 10px; border-left: 1px solid var(--line); }
+.is-mini .mini-skins .skin-card { min-height: 0; padding: 0 7px; }
+.is-mini .mini-sign-fields input, .is-mini .mini-sign-fields input:focus { background: var(--bg); }

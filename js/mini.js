@@ -3,11 +3,11 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=109';
-import { stripMarkers } from './markup.js?v=109';
-import { SKINS } from './skins.js?v=109';
-import { el, toast, fontSelect, toggle } from './ui.js?v=109';
-import * as Edit from './mini-edit.js?v=109';
+} from './store.js?v=110';
+import { stripMarkers } from './markup.js?v=110';
+import { SKINS } from './skins.js?v=110';
+import { el, toast, fontSelect, toggle } from './ui.js?v=110';
+import * as Edit from './mini-edit.js?v=110';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -17,7 +17,7 @@ export function initMini(rerender) {
   document.title = '발췌 — textshot';
   const reveal = () => document.documentElement.classList.remove('mini-boot');
   document.head.appendChild(el('link', {
-    rel: 'stylesheet', href: 'css/mini.css?v=109', onLoad: reveal, onError: reveal,
+    rel: 'stylesheet', href: 'css/mini.css?v=110', onLoad: reveal, onError: reveal,
   }));
 
   const host = $('stageHost');
@@ -301,8 +301,6 @@ export function initMini(rerender) {
       onChange(v);
     },
   });
-  const field = (label, control, cls = '', unit = '') => el('div', { class: `mini-field ${cls}`.trim() },
-    [el('span', { text: label }), control, unit ? el('span', { class: 'mini-unit', text: unit }) : null]);
   const set = (key, value) => { state.text.style[key] = value; rerender(); };
   const dropdown = (value, options, onChange) =>
     fontSelect(value, options.map(([v, label]) => ({ value: v, label })), onChange);
@@ -321,8 +319,7 @@ export function initMini(rerender) {
     rerender();
   }
 
-  const top = el('div', { class: 'mini-row' });
-  const bottom = el('div', { class: 'mini-row' });
+  const canvas = el('div', { class: 'mini-canvas is-split', hidden: true });
   const signPane = el('div', { class: 'mini-canvas', hidden: true });
   function buildSettings() {
     const st = state.text.style;
@@ -330,38 +327,51 @@ export function initMini(rerender) {
       [['', Object.keys(templates).length ? '지금 설정' : '템플릿 없음'],
         ...Object.keys(templates).sort().map(n => [n, n])],
       applyTemplate);
-    // 'script' 는 text-tab.js 의 대본 모양 값
-    const skin = dropdown(st.skin || '', [['', '없음'], ['script', '대본'], ...SKINS.map(k => [k.id, k.label])],
-      v => set('skin', v));
+    // 'script' 는 text-tab.js 의 대본 모양 값. 고르는 칩은 원래 화면의 것과 같다.
+    const chips = el('div', { class: 'mini-skins', role: 'group', 'aria-label': '대사 스킨' },
+      [['', '없음'], ['script', '대본'], ...SKINS.map(k => [k.id, k.label])].map(([id, label]) => {
+        const on = (st.skin || '') === id;
+        return el('button', {
+          type: 'button', class: `skin-card${on ? ' is-on' : ''}`, 'aria-pressed': String(on),
+          onClick: () => { set('skin', id); buildSettings(); },
+        }, [el('span', { class: 'skin-name', text: label })]);
+      }));
     const ratio = dropdown(st.ratio, RATIO_ORDER.map(r => [r, RATIO_LABEL[r] || r]),
       (v) => { set('ratio', v); buildSettings(); });
     const width = number(200, 2000, v => set('width', v));
     const size = number(8, 60, v => set('fontSize', v));
     width.value = st.width;
     size.value = st.fontSize;
-    const split = toggle('넘치면 다음 장', st.autoSplit, v => set('autoSplit', v));
+    const split = toggle('자동 분할', st.autoSplit, v => set('autoSplit', v));
     if (!RATIOS[st.ratio]) {
       split.classList.add('is-off');
       split.title = '비율을 정하면 쓸 수 있어요';
       split.querySelector('input').disabled = true;
     }
-    const sign = toggle('서명 넣기', st.signOn !== false, v => set('signOn', v));
     const signInput = (key, label) => el('input', {
       type: 'text', value: st[key] || '', placeholder: label, 'aria-label': label,
       onInput: (e) => set(key, e.target.value),
     });
     signPane.textContent = '';
     signPane.append(
-      el('div', { class: 'mini-row mini-sign-head' }, [sign]),
       el('div', { class: 'mini-sign-fields' }, [signInput('signName', '이름'), signInput('signOrg', '제작자')]),
     );
+    st.signOn = true;   // 간편 창에서는 칸이 채워져 있으면 넣고, 비어 있으면 안 넣는다
 
-    top.textContent = '';
-    top.append(field('템플릿', tpl, 'is-wide'), field('대사 스킨', skin, 'is-wide'));
-    bottom.textContent = '';
-    bottom.append(field('비율', ratio, 'is-ratio'), field('너비', width, '', 'px'), field('글자', size, '', 'px'), split);
+    const unit = (input) => el('span', { class: 'mini-num' }, [input, el('span', { class: 'mini-unit', text: 'px' })]);
+    const label = (text) => el('span', { class: 'mini-label', text });
+    canvas.textContent = '';
+    canvas.append(
+      el('div', { class: 'mini-grid' }, [
+        label('템플릿'), tpl, label('비율'), ratio,
+        label('너비'), unit(width), label('글자'), unit(size),
+        el('div', { class: 'mini-split' }, [split]),
+      ]),
+      chips,
+    );
   }
   buildSettings();
+  rerender();
 
   const icon = (path, title, onClick) => {
     const b = el('button', { type: 'button', class: 'mini-icon', title, 'aria-label': title, onClick });
@@ -376,7 +386,6 @@ export function initMini(rerender) {
   ]);
 
   /* ── 창 짜기 — 원래 화면의 부품을 옮겨 온다 ── */
-  const canvas = el('div', { class: 'mini-canvas', hidden: true }, [top, bottom]);
   const ink = el('span', { class: 'set-ink' });
   const tabIcon = (svg, filled) => {
     const box = el('span', { class: 'mini-tab-ico' });
