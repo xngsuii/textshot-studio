@@ -1,22 +1,22 @@
 /* 부팅 · 탭 전환 · 미리보기 갱신 · 저장 */
 
-import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=112';
-import * as TextTab from './text-tab.js?v=112';
-import * as HtmlTab from './html-tab.js?v=112';
-import * as Capture from './capture.js?v=112';
-import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=112';
-import { buildPayload, buildHtmlPayload } from './doc-io.js?v=112';
-import * as SaveDir from './savedir.js?v=112';
-import { ensureFont } from './fonts.js?v=112';
-import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=112';
-import { toast } from './ui.js?v=112';
-import * as Stickers from './stickers.js?v=112';
-import { initMini } from './mini.js?v=112';
+import { state, loadAll, saveSoon, fontById, MINI } from './store.js?v=113';
+import * as TextTab from './text-tab.js?v=113';
+import * as HtmlTab from './html-tab.js?v=113';
+import * as Capture from './capture.js?v=113';
+import { nodeToBlob, downloadMany, copyToClipboard, shareBlobs, buildName } from './capture.js?v=113';
+import { buildPayload, buildHtmlPayload } from './doc-io.js?v=113';
+import * as SaveDir from './savedir.js?v=113';
+import { ensureFont } from './fonts.js?v=113';
+import { initDrawer, initDrawerModes, isMobile } from './drawer.js?v=113';
+import { toast } from './ui.js?v=113';
+import * as Stickers from './stickers.js?v=113';
+import { initMini } from './mini.js?v=113';
 
 /* index.html 의 app-version 과 짝을 이룬다. 브라우저가 둘 중 하나만 새로
    받으면 화면은 새것인데 동작은 옛것인 상태가 되어 원인 찾기가 어렵다.
    어긋나면 하단에 알려 준다. 고칠 때 두 값을 같이 올릴 것. */
-const APP_VERSION = '112';
+const APP_VERSION = '113';
 
 const $ = (id) => document.getElementById(id);
 

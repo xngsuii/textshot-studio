@@ -1,14 +1,14 @@
 /* 간편 모드 (?mode=mini) — 확장 프로그램이 띄우는 작은 창.
-   저장된 설정을 읽기만 하고, 여기서 바꾼 것은 저장하지 않는다(store.js 의 writeAll). */
+   발췌기의 설정은 읽기만 한다(store.js 의 writeAll). 여기서 바꾼 설정은 확장 프로그램이 따로 기억한다. */
 
 import {
   state, templates, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=112';
-import { stripMarkers } from './markup.js?v=112';
-import { SKINS } from './skins.js?v=112';
-import { el, toast, fontSelect } from './ui.js?v=112';
-import { initHelp } from './mini-help.js?v=112';
-import * as Edit from './mini-edit.js?v=112';
+} from './store.js?v=113';
+import { stripMarkers } from './markup.js?v=113';
+import { SKINS } from './skins.js?v=113';
+import { el, toast, fontSelect } from './ui.js?v=113';
+import { initHelp } from './mini-help.js?v=113';
+import * as Edit from './mini-edit.js?v=113';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,7 @@ export function initMini(rerender) {
   document.title = '발췌 — textshot';
   const reveal = () => document.documentElement.classList.remove('mini-boot');
   document.head.appendChild(el('link', {
-    rel: 'stylesheet', href: 'css/mini.css?v=112', onLoad: reveal, onError: reveal,
+    rel: 'stylesheet', href: 'css/mini.css?v=113', onLoad: reveal, onError: reveal,
   }));
 
   const host = $('stageHost');
@@ -302,27 +302,52 @@ export function initMini(rerender) {
       onChange(v);
     },
   });
-  const set = (key, value) => { state.text.style[key] = value; rerender(); };
+  /* 이 창에서 바꾼 것만 모아 둔다. 손대지 않은 항목은 계속 발췌기 설정을 따른다. */
+  let prefs = {};
+  let base = null;   // 발췌기에서 가져온 원래 설정
+  const remember = () => window.postMessage({ type: 'textshot:prefs', prefs }, location.origin);
+  const set = (key, value) => {
+    state.text.style[key] = value;
+    prefs[key] = value;
+    remember();
+    rerender();
+  };
   const dropdown = (value, options, onChange) =>
     fontSelect(value, options.map(([v, label]) => ({ value: v, label })), onChange);
 
-  function applyTemplate(name) {
-    if (!name) return;
+  function useTemplate(name) {
     const t = templates[name];
+    if (!t) return;
     const style = t.style || t;
     Object.assign(state.text.style, clone(style));
     normalizeColumns(state.text.style);
     migrateWeights(state.text.style, style);
     if (t.style && t.profiles?.length) state.text.profiles = clone(t.profiles);
     state.activeTemplate = name;
+  }
+  /* 원래 설정 → 고른 템플릿 → 이 창에서 바꾼 값 순서로 다시 입힌다 */
+  function applyPrefs() {
+    base ||= clone({ style: state.text.style, profiles: state.text.profiles, active: state.activeTemplate ?? null });
+    Object.assign(state.text.style, clone(base.style));
+    state.text.profiles = clone(base.profiles);
+    state.activeTemplate = base.active;
+    const { template, ...values } = prefs;
+    if (template) useTemplate(template);
+    Object.assign(state.text.style, values);
     buildChoices();
     buildSettings();
     rerender();
   }
+  function applyTemplate(name) {
+    // 템플릿을 고르면 모양은 템플릿 값으로 돌아간다. 서명은 남긴다.
+    const { signName, signOrg } = prefs;
+    prefs = JSON.parse(JSON.stringify({ template: name || undefined, signName, signOrg }));
+    remember();
+    applyPrefs();
+  }
 
   const canvas = el('div', { class: 'mini-canvas is-split', hidden: true });
   const signPane = el('div', { class: 'mini-canvas', hidden: true });
-  let sign = null;   // 확장 프로그램이 따로 기억하는 서명
   function buildSettings() {
     const st = state.text.style;
     const tpl = dropdown(templates[state.activeTemplate] ? state.activeTemplate : '',
@@ -349,14 +374,9 @@ export function initMini(rerender) {
     width.value = st.width;
     size.value = st.fontSize;
     st.autoSplit = true;   // 비율을 정했으면 넘치는 만큼 늘 다음 장으로 넘긴다
-    if (sign) Object.assign(st, sign);   // 간편 창에서 적어 둔 서명이 먼저
     const signInput = (key, label) => el('input', {
       type: 'text', value: st[key] || '', placeholder: label, 'aria-label': label,
-      onInput: (e) => {
-        set(key, e.target.value);
-        sign = { signName: state.text.style.signName || '', signOrg: state.text.style.signOrg || '' };
-        window.postMessage({ type: 'textshot:sign', sign }, location.origin);
-      },
+      onInput: (e) => set(key, e.target.value),
     });
     signPane.textContent = '';
     signPane.append(
@@ -472,13 +492,12 @@ export function initMini(rerender) {
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
     if (e.data?.type === 'textshot:text') e.data.items.forEach(receive);
-    if (e.data?.type === 'textshot:sign-data' && e.data.sign) {
-      sign = e.data.sign;
-      buildSettings();
-      rerender();
+    if (e.data?.type === 'textshot:prefs-data' && e.data.prefs) {
+      prefs = e.data.prefs;
+      applyPrefs();
     }
     if (e.data?.type === 'textshot:hello') window.postMessage({ type: 'textshot:ready' }, location.origin);
   });
   window.postMessage({ type: 'textshot:ready' }, location.origin);
-  window.postMessage({ type: 'textshot:need-sign' }, location.origin);
+  window.postMessage({ type: 'textshot:need-prefs' }, location.origin);
 }
