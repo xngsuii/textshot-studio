@@ -72,3 +72,19 @@ body.is-mini { overflow: hidden; }
 .is-mini .mini-head .mini-icon { width: 24px; height: 24px; }
 .is-mini .mini-head .mini-icon svg { width: 15px; height: 15px; }
 .is-mini .mini-head #saveBtn { height: 26px; min-height: 0; padding: 0 10px; font-size: 12px; }
+/* 탭: 칠 없이 밑줄만, 그림은 되돌리기 단추와 같은 높이에 */
+.is-mini .mini-head { align-items: stretch; height: 40px; min-height: 40px; }
+.is-mini .mini-head .set-tabs { align-self: stretch; padding: 0; }
+.is-mini .mini-head .set-tab { padding: 0 8px; margin: 0; min-width: 38px; border-radius: 0; }
+.is-mini .mini-head .set-ink { top: 0; bottom: -1px; background: transparent; border-radius: 0; }
+.is-mini .mini-head-end { align-self: center; }
+.mini-tab-ico { display: flex; align-items: center; height: 16px; }
+.is-mini .set-ico.is-filled { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+/* 서명 탭 */
+.mini-sign-head { justify-content: flex-end; }
+.mini-sign-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.is-mini .mini-sign-fields input { width: 100%; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px;
+  font: inherit; font-size: 13px; color: inherit; background: var(--bg-sunken); border: 1px solid var(--line-strong); border-radius: 6px; }
+/* 미리보기는 빈 자리 가운데에. 긴 글은 margin:auto 라 위가 잘리지 않는다 */
+.mini-stage .preview-scroll { display: flex; flex-direction: column; }
+.is-mini .mini-stage .stage-sizer { flex: none; margin: auto; }

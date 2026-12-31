@@ -3,9 +3,9 @@
 
 import {
   state, templates, persistTemplates, DEFAULT_STYLE, templatePhotoCount, normalizeColumns, migrateWeights,
-} from './store.js?v=108';
-import { el, toast } from './ui.js?v=108';
-import { downloadBlob } from './capture.js?v=108';
+} from './store.js?v=109';
+import { el, toast } from './ui.js?v=109';
+import { downloadBlob } from './capture.js?v=109';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 

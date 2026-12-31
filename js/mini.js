@@ -3,11 +3,11 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=108';
-import { stripMarkers } from './markup.js?v=108';
-import { SKINS } from './skins.js?v=108';
-import { el, toast, fontSelect, toggle } from './ui.js?v=108';
-import * as Edit from './mini-edit.js?v=108';
+} from './store.js?v=109';
+import { stripMarkers } from './markup.js?v=109';
+import { SKINS } from './skins.js?v=109';
+import { el, toast, fontSelect, toggle } from './ui.js?v=109';
+import * as Edit from './mini-edit.js?v=109';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -17,7 +17,7 @@ export function initMini(rerender) {
   document.title = '발췌 — textshot';
   const reveal = () => document.documentElement.classList.remove('mini-boot');
   document.head.appendChild(el('link', {
-    rel: 'stylesheet', href: 'css/mini.css?v=108', onLoad: reveal, onError: reveal,
+    rel: 'stylesheet', href: 'css/mini.css?v=109', onLoad: reveal, onError: reveal,
   }));
 
   const host = $('stageHost');
@@ -323,6 +323,7 @@ export function initMini(rerender) {
 
   const top = el('div', { class: 'mini-row' });
   const bottom = el('div', { class: 'mini-row' });
+  const signPane = el('div', { class: 'mini-canvas', hidden: true });
   function buildSettings() {
     const st = state.text.style;
     const tpl = dropdown(templates[state.activeTemplate] ? state.activeTemplate : '',
@@ -344,13 +345,19 @@ export function initMini(rerender) {
       split.title = '비율을 정하면 쓸 수 있어요';
       split.querySelector('input').disabled = true;
     }
-    const sign = toggle('서명', st.signOn !== false, (v) => {
-      set('signOn', v);
-      if (v && !(st.signName || '').trim() && !(st.signOrg || '').trim()) toast('발췌기 설정에 적어 둔 서명이 없어요');
+    const sign = toggle('서명 넣기', st.signOn !== false, v => set('signOn', v));
+    const signInput = (key, label) => el('input', {
+      type: 'text', value: st[key] || '', placeholder: label, 'aria-label': label,
+      onInput: (e) => set(key, e.target.value),
     });
+    signPane.textContent = '';
+    signPane.append(
+      el('div', { class: 'mini-row mini-sign-head' }, [sign]),
+      el('div', { class: 'mini-sign-fields' }, [signInput('signName', '이름'), signInput('signOrg', '제작자')]),
+    );
 
     top.textContent = '';
-    top.append(field('템플릿', tpl, 'is-wide'), field('대사 스킨', skin, 'is-wide'), sign);
+    top.append(field('템플릿', tpl, 'is-wide'), field('대사 스킨', skin, 'is-wide'));
     bottom.textContent = '';
     bottom.append(field('비율', ratio, 'is-ratio'), field('너비', width, '', 'px'), field('글자', size, '', 'px'), split);
   }
@@ -371,9 +378,11 @@ export function initMini(rerender) {
   /* ── 창 짜기 — 원래 화면의 부품을 옮겨 온다 ── */
   const canvas = el('div', { class: 'mini-canvas', hidden: true }, [top, bottom]);
   const ink = el('span', { class: 'set-ink' });
-  const tabIcon = (svg) => {
+  const tabIcon = (svg, filled) => {
     const box = el('span', { class: 'mini-tab-ico' });
-    box.innerHTML = `<svg class="set-ico" viewBox="0 0 16 16" aria-hidden="true">${svg}</svg>`;
+    box.innerHTML = filled
+      ? `<svg class="set-ico is-filled" viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`
+      : `<svg class="set-ico" viewBox="0 0 16 16" aria-hidden="true">${svg}</svg>`;
     return box;
   };
   let activeTab = null;   // 기본은 접힘
@@ -382,9 +391,11 @@ export function initMini(rerender) {
     ['body', '본문', '<path d="M1.5 12.5 5 3.5l3.500 9M2.800 9.3h4.4"/><circle cx="11.8" cy="10" r="2.4"/><path d="M14.200 7.4v5.1"/>', toolbar],
     // 원래 화면의 「캔버스」 그림
     ['canvas', '캔버스', '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.500 10.5l3-2.5 3 2.2 2.500-2 2.500 2"/>', canvas],
-  ].map(([id, label, svg, pane]) => {
+    // 연필 (Flaticon)
+    ['sign', '서명', '<path d="M9,16h1.59c1.07,0,2.07-.42,2.83-1.17L23.12,5.12c.57-.57,.88-1.32,.88-2.12s-.31-1.55-.88-2.12c-1.17-1.17-3.07-1.17-4.24,0L9.17,10.59c-.76,.76-1.17,1.76-1.17,2.83v1.59c0,.55,.45,1,1,1ZM21.71,2.29c.19,.19,.29,.44,.29,.71s-.1,.52-.29,.71l-1.29,1.29-1.41-1.41,1.29-1.29c.39-.39,1.02-.39,1.41,0ZM10,13.41c0-.53,.21-1.04,.59-1.41l7-7,1.41,1.41-7,7c-.38,.38-.88,.59-1.41,.59h-.59v-.59Zm14,9.59c0,.55-.45,1-1,1-1.54,0-2.29-1.12-2.83-1.95-.5-.75-.75-1.05-1.17-1.05-.51,0-.9,.44-1.51,1.15-.7,.83-1.57,1.85-3.03,1.85s-2.32-1.03-3-1.87c-.58-.7-.96-1.13-1.46-1.13-.39,0-.63,.25-1.16,.91-.72,.88-1.71,2.09-3.84,2.09-2.76,0-5-2.24-5-5s2.24-5,5-5c.55,0,1,.45,1,1s-.45,1-1,1c-1.65,0-3,1.35-3,3s1.35,3,3,3c1.18,0,1.67-.6,2.29-1.36,.6-.73,1.34-1.64,2.71-1.64,1.47,0,2.32,1.03,3,1.87,.58,.7,.96,1.13,1.46,1.13s.9-.44,1.51-1.15c.7-.83,1.57-1.85,3.03-1.85s2.29,1.12,2.83,1.95c.5,.75,.75,1.05,1.17,1.05,.55,0,1,.45,1,1Z"/>', signPane, true],
+  ].map(([id, label, svg, pane, filled]) => {
     const b = el('button', { type: 'button', class: 'set-tab', title: label, 'aria-label': label,
-      onClick: () => showTab(activeTab === id ? null : id) }, [tabIcon(svg)]);
+      onClick: () => showTab(activeTab === id ? null : id) }, [tabIcon(svg, filled)]);
     return { id, b, pane };
   });
   const tabBar = el('div', { class: 'set-tabs mini-tabs' }, [ink, ...tabs.map(t => t.b)]);
@@ -412,6 +423,7 @@ export function initMini(rerender) {
     el('div', { class: 'mini-head' }, [tabBar, history]),
     toolbar,
     canvas,
+    signPane,
     el('div', { class: 'mini-stage' }, [$('previewScroll'), marks, editor]),
     el('div', { class: 'mini-status' }, [$('splitSeg'), status]),
   ]));

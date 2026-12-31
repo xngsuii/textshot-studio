@@ -5,23 +5,23 @@ import {
   DEFAULT_OUTPUT, RATIOS, RATIO_ORDER, RATIO_LABEL, MAX_SLOTS, newProfile, NAME_COLOR,
   fontHasWeight, fontHasRealWeight,
   storedBytes, photoStats, photoUsage, dropTemplatePhotos, clearStored,
-} from './store.js?v=108';
+} from './store.js?v=109';
 import {
   splitChunks, hasSplit, renderChunk, renderWithSplitMarks, stripMarkers,
   imageOrder, removeImageMarker, chunkOffsets,
   renameSpeaker, NAME_SEP, noteOrder, removeNoteMarker,
-} from './markup.js?v=108';
-import { ensureFont, isAvailable } from './fonts.js?v=108';
-import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=108';
-import { buildTemplateSection } from './templates.js?v=108';
-import { extract as extractMeta } from './png-meta.js?v=108';
+} from './markup.js?v=109';
+import { ensureFont, isAvailable } from './fonts.js?v=109';
+import { SKINS, skinById, skinProfiles, skinStyle, resolve, CHIPS } from './skins.js?v=109';
+import { buildTemplateSection } from './templates.js?v=109';
+import { extract as extractMeta } from './png-meta.js?v=109';
 import {
   isPayload, isHtmlPayload, applyPayload, summarize, commonWarnings, textOnlyWarnings,
-} from './doc-io.js?v=108';
-import * as SaveDir from './savedir.js?v=108';
-import * as U from './ui.js?v=108';
-import * as HtmlBg from './html-bg.js?v=108';
-import * as Stickers from './stickers.js?v=108';
+} from './doc-io.js?v=109';
+import * as SaveDir from './savedir.js?v=109';
+import * as U from './ui.js?v=109';
+import * as HtmlBg from './html-bg.js?v=109';
+import * as Stickers from './stickers.js?v=109';
 
 const srcEl = () => document.getElementById('src');
 /* 미리보기를 다시 그려 달라고 부르는 손잡이. bindEditor 에서 받아 둔다. */
