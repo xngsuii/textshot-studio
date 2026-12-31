@@ -3,11 +3,11 @@
 
 import {
   state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=107';
-import { stripMarkers } from './markup.js?v=107';
-import { SKINS } from './skins.js?v=107';
-import { el, toast, fontSelect, toggle } from './ui.js?v=107';
-import * as Edit from './mini-edit.js?v=107';
+} from './store.js?v=108';
+import { stripMarkers } from './markup.js?v=108';
+import { SKINS } from './skins.js?v=108';
+import { el, toast, fontSelect, toggle } from './ui.js?v=108';
+import * as Edit from './mini-edit.js?v=108';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,10 @@ const $ = (id) => document.getElementById(id);
 export function initMini(rerender) {
   document.body.classList.add('is-mini');
   document.title = '발췌 — textshot';
-  document.head.appendChild(el('link', { rel: 'stylesheet', href: 'css/mini.css?v=107' }));
+  const reveal = () => document.documentElement.classList.remove('mini-boot');
+  document.head.appendChild(el('link', {
+    rel: 'stylesheet', href: 'css/mini.css?v=108', onLoad: reveal, onError: reveal,
+  }));
 
   const host = $('stageHost');
   const names = () => state.text.profiles.map(p => p.name).filter(Boolean);
@@ -373,20 +376,21 @@ export function initMini(rerender) {
     box.innerHTML = `<svg class="set-ico" viewBox="0 0 16 16" aria-hidden="true">${svg}</svg>`;
     return box;
   };
-  let activeTab = 'body';
+  let activeTab = null;   // 기본은 접힘
   const tabs = [
     // 「Aa」
     ['body', '본문', '<path d="M1.5 12.5 5 3.5l3.500 9M2.800 9.3h4.4"/><circle cx="11.8" cy="10" r="2.4"/><path d="M14.200 7.4v5.1"/>', toolbar],
     // 원래 화면의 「캔버스」 그림
     ['canvas', '캔버스', '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.500 10.5l3-2.5 3 2.2 2.500-2 2.500 2"/>', canvas],
   ].map(([id, label, svg, pane]) => {
-    const b = el('button', { type: 'button', class: 'set-tab', onClick: () => showTab(id) },
-      [tabIcon(svg), el('span', { text: label })]);
+    const b = el('button', { type: 'button', class: 'set-tab', title: label, 'aria-label': label,
+      onClick: () => showTab(activeTab === id ? null : id) }, [tabIcon(svg)]);
     return { id, b, pane };
   });
   const tabBar = el('div', { class: 'set-tabs mini-tabs' }, [ink, ...tabs.map(t => t.b)]);
   function moveInk() {
-    const on = tabs.find(t => t.id === activeTab).b;
+    const on = tabs.find(t => t.id === activeTab)?.b;
+    if (!on) { ink.style.opacity = '0'; return; }
     ink.style.width = `${on.offsetWidth}px`;
     ink.style.transform = `translateX(${on.offsetLeft}px)`;
     ink.style.opacity = '1';
@@ -395,6 +399,7 @@ export function initMini(rerender) {
     activeTab = id;
     for (const t of tabs) {
       t.b.classList.toggle('is-active', t.id === id);
+      t.b.setAttribute('aria-expanded', String(t.id === id));
       t.pane.hidden = t.id !== id;
     }
     moveInk();
@@ -410,7 +415,7 @@ export function initMini(rerender) {
     el('div', { class: 'mini-stage' }, [$('previewScroll'), marks, editor]),
     el('div', { class: 'mini-status' }, [$('splitSeg'), status]),
   ]));
-  showTab('body');
+  showTab(null);
   // 글꼴이 늦게 오면 탭 폭이 바뀐다. 그때마다 청록 판을 다시 맞춘다.
   const inkFit = new ResizeObserver(moveInk);
   tabs.forEach(t => inkFit.observe(t.b));

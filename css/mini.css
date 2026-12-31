@@ -64,3 +64,11 @@ body.is-mini { overflow: hidden; }
 .is-mini .toast { white-space: nowrap; }
 .is-mini .mini-canvas input[type="number"] { width: 52px; appearance: textfield; -moz-appearance: textfield; }
 .is-mini .mini-canvas input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* 탭은 그림만 — 윗줄을 낮게 */
+.is-mini .mini-head { min-height: 38px; }
+.is-mini .mini-head .set-tabs { padding-top: 4px; }
+.is-mini .mini-head .set-tab { min-width: 40px; padding: 7px 8px 8px; justify-content: center; }
+.is-mini .mini-head-end { gap: 2px; }
+.is-mini .mini-head .mini-icon { width: 24px; height: 24px; }
+.is-mini .mini-head .mini-icon svg { width: 15px; height: 15px; }
+.is-mini .mini-head #saveBtn { height: 26px; min-height: 0; padding: 0 10px; font-size: 12px; }
