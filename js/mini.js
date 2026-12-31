@@ -2,12 +2,13 @@
    저장된 설정을 읽기만 하고, 여기서 바꾼 것은 저장하지 않는다(store.js 의 writeAll). */
 
 import {
-  state, templates, RATIOS, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
-} from './store.js?v=111';
-import { stripMarkers } from './markup.js?v=111';
-import { SKINS } from './skins.js?v=111';
-import { el, toast, fontSelect, toggle } from './ui.js?v=111';
-import * as Edit from './mini-edit.js?v=111';
+  state, templates, RATIO_ORDER, RATIO_LABEL, normalizeColumns, migrateWeights,
+} from './store.js?v=112';
+import { stripMarkers } from './markup.js?v=112';
+import { SKINS } from './skins.js?v=112';
+import { el, toast, fontSelect } from './ui.js?v=112';
+import { initHelp } from './mini-help.js?v=112';
+import * as Edit from './mini-edit.js?v=112';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const $ = (id) => document.getElementById(id);
@@ -17,7 +18,7 @@ export function initMini(rerender) {
   document.title = '발췌 — textshot';
   const reveal = () => document.documentElement.classList.remove('mini-boot');
   document.head.appendChild(el('link', {
-    rel: 'stylesheet', href: 'css/mini.css?v=111', onLoad: reveal, onError: reveal,
+    rel: 'stylesheet', href: 'css/mini.css?v=112', onLoad: reveal, onError: reveal,
   }));
 
   const host = $('stageHost');
@@ -321,6 +322,7 @@ export function initMini(rerender) {
 
   const canvas = el('div', { class: 'mini-canvas is-split', hidden: true });
   const signPane = el('div', { class: 'mini-canvas', hidden: true });
+  let sign = null;   // 확장 프로그램이 따로 기억하는 서명
   function buildSettings() {
     const st = state.text.style;
     const tpl = dropdown(templates[state.activeTemplate] ? state.activeTemplate : '',
@@ -346,10 +348,15 @@ export function initMini(rerender) {
     const size = number(8, 60, v => set('fontSize', v));
     width.value = st.width;
     size.value = st.fontSize;
-    const split = toggle('자동 분할', st.autoSplit, v => set('autoSplit', v));
+    st.autoSplit = true;   // 비율을 정했으면 넘치는 만큼 늘 다음 장으로 넘긴다
+    if (sign) Object.assign(st, sign);   // 간편 창에서 적어 둔 서명이 먼저
     const signInput = (key, label) => el('input', {
       type: 'text', value: st[key] || '', placeholder: label, 'aria-label': label,
-      onInput: (e) => set(key, e.target.value),
+      onInput: (e) => {
+        set(key, e.target.value);
+        sign = { signName: state.text.style.signName || '', signOrg: state.text.style.signOrg || '' };
+        window.postMessage({ type: 'textshot:sign', sign }, location.origin);
+      },
     });
     signPane.textContent = '';
     signPane.append(
@@ -364,8 +371,6 @@ export function initMini(rerender) {
       el('div', { class: 'mini-grid' }, [
         label('템플릿'), tpl, label('너비'), unit(width),
         label('비율'), ratio, label('글자'), unit(size),
-        // 자동 분할은 비율을 정했을 때만 나온다
-        RATIOS[st.ratio] ? el('div', { class: 'mini-split' }, [split]) : null,
       ]),
       chips,
     );
@@ -450,6 +455,12 @@ export function initMini(rerender) {
   refit.observe($('previewScroll'));
   refit.observe(host);
 
+  initHelp({
+    head: () => document.querySelector('.mini-head'),
+    tab: (id) => tabs.find(t => t.id === id).b,
+    save: () => $('saveBtn'),
+  });
+
   /* ── 확장 프로그램이 보낸 글 ── */
   function receive({ text, append }) {
     const old = state.text.source;
@@ -461,7 +472,13 @@ export function initMini(rerender) {
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
     if (e.data?.type === 'textshot:text') e.data.items.forEach(receive);
+    if (e.data?.type === 'textshot:sign-data' && e.data.sign) {
+      sign = e.data.sign;
+      buildSettings();
+      rerender();
+    }
     if (e.data?.type === 'textshot:hello') window.postMessage({ type: 'textshot:ready' }, location.origin);
   });
   window.postMessage({ type: 'textshot:ready' }, location.origin);
+  window.postMessage({ type: 'textshot:need-sign' }, location.origin);
 }

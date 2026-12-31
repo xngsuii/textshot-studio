@@ -98,8 +98,19 @@ body.is-mini { overflow: hidden; }
 .mini-num { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: 12px; }
 .is-mini .mini-canvas .mini-num input[type="number"] { width: 100%; min-width: 0; max-width: 52px; }
 .mini-num .mini-unit { margin: 0; }
-.mini-split { grid-column: 1 / -1; font-size: 12px; }
 .mini-skins { flex: none; display: grid; grid-template-columns: repeat(3, auto); grid-auto-rows: 28px; align-content: start; gap: 6px 4px;
   padding-left: 10px; border-left: 1px solid var(--line); }
 .is-mini .mini-skins .skin-card { min-height: 0; padding: 0 7px; }
 .is-mini .mini-sign-fields input, .is-mini .mini-sign-fields input:focus { background: var(--bg); }
+
+/* 저장 중 진행 문구는 감춘다 — 실패 같은 경고만 보인다 */
+.is-mini .preview-status .status-msg:not(.is-warn) { display: none; }
+
+/* 안내문 말풍선 — 바탕·꼬리는 app.css 의 .help-pop */
+.mini-help { width: 268px; word-break: keep-all; }
+.mini-help strong { font-size: 12.5px; }
+.mini-help b { font-weight: 700; white-space: nowrap; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,.16); }
+.mini-help-foot { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.mini-help-foot span { margin-right: auto; font-size: 11px; opacity: .65; }
+.mini-help-foot button { border: 0; border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 11.5px; color: inherit; background: rgba(255,255,255,.16); cursor: pointer; }
+.mini-help-foot button:hover { background: rgba(255,255,255,.28); }
